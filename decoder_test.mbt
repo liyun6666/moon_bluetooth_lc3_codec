@@ -1,10 +1,12 @@
 ///|
 test "Decoder rejects invalid upsampling and invalid frame byte sizes" {
-  let bad_up = Ok(@bluetooth_lc3_codec.Decoder::new(Dt10m, Sr48k, sr_pcm=Sr16k)) catch {
+  let bad_up = Ok(
+    @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr48k, sr_pcm=Sr16k),
+  ) catch {
     e => Err(e)
   }
   assert_true(bad_up is Err(_))
-  let dec = @bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
+  let dec = @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
   assert_eq(dec.frame_samples(), 160)
   assert_eq(dec.delay_samples(), 40)
   let pcm : FixedArray[Int32] = FixedArray::make(160, 0)
@@ -16,7 +18,7 @@ test "Decoder rejects invalid upsampling and invalid frame byte sizes" {
 
 ///|
 test "Decoder invokes PLC cleanly on missing or corrupted frames" {
-  let dec = @bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
+  let dec = @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
   let pcm : FixedArray[Int32] = FixedArray::make(160, 0)
   let st_plc = dec.decode_plc_s16(pcm)
   assert_eq(st_plc, PlcConcealed)

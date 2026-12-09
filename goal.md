@@ -1,8 +1,8 @@
-# bluetooth_lc3_codec 工程目标与里程碑（goal.md）
+# moon_bluetooth_lc3_codec 工程目标与里程碑（goal.md）
 
 ## 1. 项目定位与目标
 
-`liyun6666/bluetooth_lc3_codec` 是面向 **Bluetooth SIG LC3 v1.0** 与 **ETSI TS 103 634**（非高分辨率模式）的纯 MoonBit 音频编解码库，零外部 C/FFI 依赖，一次编写即可同时编译运行于 `wasm-gc`、`js` 与 `native` 三端。
+`liyun6666/moon_bluetooth_lc3_codec` 是面向 **Bluetooth SIG LC3 v1.0** 与 **ETSI TS 103 634**（非高分辨率模式）的纯 MoonBit 音频编解码库，零外部 C/FFI 依赖，一次编写即可同时编译运行于 `wasm-gc`、`js` 与 `native` 三端。
 
 项目严格对标 Google 官方开源参考实现 [`google/liblc3`](https://github.com/google/liblc3)（Apache-2.0），补齐 MoonBit 音频生态在现代蓝牙 LE Audio 低时延通信编解码领域的空白。
 
@@ -23,9 +23,9 @@
    - `plc.mbt`：丢包/坏帧下的 PRNG 频谱符号扰动与分段衰减隐藏。
 5. **公开 API、容器与示例**：单声道 `Decoder`（S16/S24/Float64 输出）、1–8 声道 `MultiChannelDecoder`、标准 `.lc3`（`0xCC1C`）容器解析与延迟补偿解码（`lc3bin.mbt`）、16-bit PCM WAV 编解码（`wav.mbt`）以及可直接运行的 `cmd/main` 演示程序。
 6. **工程化要求**：
-   - 公开仓库不少于 10 次有实质价值的 Git 提交（当前 15 次按子系统拆分的有效提交）；
+   - 公开仓库不少于 10 次有实质价值的 Git 提交（当前 16 次按子系统拆分的有效提交）；
    - GitHub Actions CI 覆盖 `moon fmt --check`、`moon check --deny-warn`、`wasm-gc`/`js`/`native` 三端全量测试及 `moon run cmd/main`；
-   - 发布 `liyun6666/bluetooth_lc3_codec@0.1.0` 至 `mooncakes.io`。
+   - 发布 `liyun6666/moon_bluetooth_lc3_codec@0.1.0` 至 `mooncakes.io`。
 
 ### 初验量化验收证据
 - 与实机编译的 `google/liblc3`（`elc3`/`dlc3`）进行 11 组真实码流逐样差分对拍（涵盖 8/16/24/32/48 kHz、7.5/10 ms、高码率 LSB 模式、立体声、16→48 kHz 上采样、连续 2 帧 PLC 与恢复）：
@@ -50,9 +50,9 @@
    - 4-bin 块对数能量估计与二分全局增益搜索（`estimate_gain`）、比特预算精确计算（`compute_nbits`）、增益微调（`adjust_gain`）、残差/LSB 编码与噪声因子估计；
    - `Encoder` 与 `MultiChannelEncoder` 公开 API（支持 S16/S24/Float64 输入与标准 `.lc3` 容器写出）。
 5. **双向互操作验证与性能基准**：
-   - 双向差分测试套件：`bluetooth_lc3_codec 编码 → google/liblc3 解码` 与 `google/liblc3 编码 → bluetooth_lc3_codec 解码`，自动校验目标码率字节精确对齐、SNR/ODG/RMS 指标与 0 帧解码错误；
+   - 双向差分测试套件：`moon_bluetooth_lc3_codec 编码 → google/liblc3 解码` 与 `google/liblc3 编码 → moon_bluetooth_lc3_codec 解码`，自动校验目标码率字节精确对齐、SNR/ODG/RMS 指标与 0 帧解码错误；
    - Native / Wasm-GC / JS 三端编解码实时率（RTF）基准测试报告与浏览器 Wasm 试听演示页面；
-   - 发布 `liyun6666/bluetooth_lc3_codec@0.2.0` 至 `mooncakes.io`。
+   - 发布 `liyun6666/moon_bluetooth_lc3_codec@0.2.0` 至 `mooncakes.io`。
 
 ### 明确非目标（0.2.0 边界）
 - 不实现蓝牙主机协议栈（BLE ISO / HCI / GAP / BAP 传输层），专注纯音频编解码与 `.lc3` 容器层；

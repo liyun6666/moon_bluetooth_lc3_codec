@@ -1,5 +1,5 @@
 ///|
-/// Runnable demonstration executable for `liyun6666/bluetooth_lc3_codec`.
+/// Runnable demonstration executable for `liyun6666/moon_bluetooth_lc3_codec`.
 ///
 /// Decodes an embedded real `google/liblc3`-encoded 16 kHz / 10 ms / 32 kbps
 /// `.lc3` bitstream, exercises Packet Loss Concealment (PLC), wraps the decoded
@@ -54,7 +54,7 @@ fn main {
     let buf : FixedArray[Int32] = FixedArray::make(dec.frame_samples(), 0)
     let st_ok = dec.decode_s16(lc3.frames[0], buf)
     let st_plc = dec.decode_plc_s16(buf)
-    println("bluetooth_lc3_codec 0.1.0 decode demo")
+    println("moon_bluetooth_lc3_codec 0.1.0 decode demo")
     println(
       "  stream: \{hdr.sample_rate.to_hz()} Hz, \{hdr.frame_duration.to_us()} us, \{hdr.bitrate} bps, \{hdr.channels} ch, \{lc3.frames.length()} frames",
     )

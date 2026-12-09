@@ -1,4 +1,4 @@
-# bluetooth_lc3_codec
+# moon_bluetooth_lc3_codec
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `js`, and `native` targets.
 
@@ -25,7 +25,7 @@ Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communica
 ## Installation
 
 ```bash
-moon add liyun6666/bluetooth_lc3_codec
+moon add liyun6666/moon_bluetooth_lc3_codec
 ```
 
 ## Quick Start
@@ -33,7 +33,7 @@ moon add liyun6666/bluetooth_lc3_codec
 ```mbt check
 ///|
 test "decode LC3 frame" {
-  let dec = @bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
+  let dec = @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
   let pcm = FixedArray::make(dec.frame_samples(), 0)
   // Decode a 40-byte (32 kbps, 10 ms) LC3 frame or invoke PLC on packet loss:
   let status = dec.decode_plc_s16(pcm)
@@ -47,8 +47,8 @@ To decode a complete `.lc3` file buffer into a 16-bit PCM WAV buffer:
 ///|
 fn decode_lc3_file(
   raw_lc3 : Bytes,
-) -> Bytes raise @bluetooth_lc3_codec.Lc3Error {
-  let lc3 = @bluetooth_lc3_codec.Lc3File::parse(raw_lc3)
+) -> Bytes raise @moon_bluetooth_lc3_codec.Lc3Error {
+  let lc3 = @moon_bluetooth_lc3_codec.Lc3File::parse(raw_lc3)
   lc3.decode_to_wav()
 }
 ```
@@ -72,7 +72,7 @@ moon test --target native
 
 ### Differential Verification Against `google/liblc3`
 
-`differential_test.mbt` cross-validates `bluetooth_lc3_codec` sample-by-sample against bitstreams encoded by `google/liblc3`'s `elc3` and decoded by `dlc3` across 11 scenarios:
+`differential_test.mbt` cross-validates `moon_bluetooth_lc3_codec` sample-by-sample against bitstreams encoded by `google/liblc3`'s `elc3` and decoded by `dlc3` across 11 scenarios:
 
 | Test Case | Sample Rate | Frame | Bitrate | Ch | Max Abs Diff | RMS Error |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -91,7 +91,7 @@ moon test --target native
 ## Roadmap
 
 - **`0.1.0` (Current)**: Complete pure-MoonBit LC3 decoder (8–48 kHz, 2.5/5/7.5/10 ms, mono/stereo, upsampling), PLC, `.lc3` & `.wav` container codecs, CLI demo, multi-target CI, and `google/liblc3` differential verification.
-- **`0.2.0` (Planned)**: Complete pure-MoonBit LC3 encoder (forward MDCT, attack & bandwidth detectors, SNS VQ/PVQ codebook search, TNS LPC Levinson-Durbin analysis, LTPF pitch analysis, global gain rate loop, and arithmetic encoder), bidirectional `bluetooth_lc3_codec <-> google/liblc3` interop suite, and Wasm browser audio playground.
+- **`0.2.0` (Planned)**: Complete pure-MoonBit LC3 encoder (forward MDCT, attack & bandwidth detectors, SNS VQ/PVQ codebook search, TNS LPC Levinson-Durbin analysis, LTPF pitch analysis, global gain rate loop, and arithmetic encoder), bidirectional `moon_bluetooth_lc3_codec <-> google/liblc3` interop suite, and Wasm browser audio playground.
 
 ## References & Attribution
 

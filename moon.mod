@@ -1,10 +1,10 @@
-name = "liyun6666/bluetooth_lc3_codec"
+name = "liyun6666/moon_bluetooth_lc3_codec"
 
 version = "0.1.0"
 
 readme = "README.mbt.md"
 
-repository = "https://github.com/liyun6666/bluetooth_lc3_codec"
+repository = "https://github.com/liyun6666/moon_bluetooth_lc3_codec"
 
 license = "Apache-2.0"
 
