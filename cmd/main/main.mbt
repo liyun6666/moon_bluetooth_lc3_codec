@@ -1,3 +1,17 @@
+// Copyright 2026 liyun6666
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 ///|
 /// Runnable demonstration executable for `liyun6666/moon_bluetooth_lc3_codec`.
 ///
@@ -54,7 +68,7 @@ fn main {
     let buf : FixedArray[Int32] = FixedArray::make(dec.frame_samples(), 0)
     let st_ok = dec.decode_s16(lc3.frames[0], buf)
     let st_plc = dec.decode_plc_s16(buf)
-    println("moon_bluetooth_lc3_codec 0.1.0 decode demo")
+    println("moon_bluetooth_lc3_codec 0.1.1 decode demo")
     println(
       "  stream: \{hdr.sample_rate.to_hz()} Hz, \{hdr.frame_duration.to_us()} us, \{hdr.bitrate} bps, \{hdr.channels} ch, \{lc3.frames.length()} frames",
     )

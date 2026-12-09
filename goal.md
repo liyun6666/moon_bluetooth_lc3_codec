@@ -23,9 +23,9 @@
    - `plc.mbt`：丢包/坏帧下的 PRNG 频谱符号扰动与分段衰减隐藏。
 5. **公开 API、容器与示例**：单声道 `Decoder`（S16/S24/Float64 输出）、1–8 声道 `MultiChannelDecoder`、标准 `.lc3`（`0xCC1C`）容器解析与延迟补偿解码（`lc3bin.mbt`）、16-bit PCM WAV 编解码（`wav.mbt`）以及可直接运行的 `cmd/main` 演示程序。
 6. **工程化要求**：
-   - 公开仓库不少于 10 次有实质价值的 Git 提交（当前 17 次按子系统拆分的有效提交）；
+   - 公开仓库不少于 10 次有实质价值的 Git 提交（当前 18 次按子系统拆分的有效提交）；
    - GitHub Actions CI 覆盖 `moon fmt --check`、`moon check --deny-warn`、`wasm-gc`/`js`/`native` 三端全量测试及 `moon run cmd/main`；
-   - 发布 `liyun6666/moon_bluetooth_lc3_codec@0.1.0` 至 `mooncakes.io`。
+   - 发布 `liyun6666/moon_bluetooth_lc3_codec@0.1.0`（及许可文本/测试补丁 `0.1.1`）至 `mooncakes.io`。
 
 ### 初验量化验收证据
 - 与实机编译的 `google/liblc3`（`elc3`/`dlc3`）进行 11 组真实码流逐样差分对拍（涵盖 8/16/24/32/48 kHz、7.5/10 ms、高码率 LSB 模式、立体声、16→48 kHz 上采样、连续 2 帧 PLC 与恢复）：

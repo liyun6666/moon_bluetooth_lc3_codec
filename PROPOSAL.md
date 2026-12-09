@@ -41,8 +41,8 @@
 ## 7. 参考项目信息
 - **参考项目名称**：`google/liblc3`（Low Complexity Communication Codec）
 - **来源链接**：<https://github.com/google/liblc3>
-- **许可证**：Apache License 2.0（本项目采用一致的 `Apache-2.0`，并在 `README.md` 与 `NOTICE` 中显式注明来源与版权声明）
+- **许可证**：Apache License 2.0（本项目采用一致的 `Apache-2.0`，根目录 `LICENSE` 提供完整无删改的 Apache-2.0 官方正文，各移植/衍生源码文件顶部均保留 `Copyright 2022 Google LLC` 与 MoonBit 移植修改声明，并在 `README.md` 与 `NOTICE` 中补充归属说明）
 
 ## 8. GitHub 仓库链接
 - **仓库地址**：<https://github.com/liyun6666/moon_bluetooth_lc3_codec>
-- **提交记录**：已包含 17 次按子系统拆分、每次均通过 `moon check` 与单元测试的有效 Git 提交（涵盖帧几何、规范查表、双端算术译码、频谱解码、TNS、SNS、混合基 FFT/IMDCT、LTPF/PLC、多声道解码器、容器、11 组 `liblc3` 差分测试、S24/Float64 与多声道隔离边界测试、CLI/CI、跨版本兼容与文档）。
+- **提交记录**：已包含 18 次按子系统拆分、每次均通过 `moon check` 与单元测试的有效 Git 提交（涵盖帧几何、规范查表、双端算术译码、频谱解码、TNS、SNS、混合基 FFT/IMDCT、LTPF/PLC、多声道解码器、容器、11 组 `liblc3` 差分测试、S24/Float64 与多声道隔离边界测试、CLI/CI、跨版本兼容、完整 Apache-2.0 许可合规与文档）。
