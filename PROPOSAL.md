@@ -10,7 +10,7 @@
 - **项目方向**：基础工具库 / 多媒体编解码底层组件。
 - **生态空白与通用性**：截至 2026-12-08 核查 `mooncakes.io` 与 GitHub，MoonBit 音频生态已具备 WAV/FLAC/MP3/Vorbis/Opus 及 FFmpeg 移植（`milkbobo/ffmpeg-moonbit`），但尚无任何纯 MoonBit 的蓝牙 LE Audio **LC3** 编解码实现（包括 `ffmpeg-moonbit` 亦不包含 LC3）。LC3 是蓝牙 5.2+ LE Audio 与 Auracast 的强制标准编解码器，无比特蓄水池、严格按帧字节预算编码，广泛用于超低时延语音通信、耳机/助听器固件仿真与边缘音频流媒体。纯 MoonBit 实现可直接被 `moonaudio`、`mbaudio`、`moonrtc` 等下游音视频/WebRTC 库复用，在浏览器 Wasm 沙箱内无需引入 Emscripten C 工具链。
 
-## 4. 预期使用场景（3 个完整场景）
+## 4. 预期使用场景
 1. **浏览器 / Wasm 端蓝牙 LE Audio 码流实时解码与检验**：
    - *输入*：蓝牙抓包或测试工具导出的标准 `.lc3`（`0xCC1C`）文件或单帧 LC3 字节流（8–48 kHz，7.5/10 ms）。
    - *处理*：在纯 Wasm 环境下调用 `Lc3File::parse` 与 `Decoder::decode_s16` / `decode_f64` 完成算术译码、TNS/SNS 整形、IMDCT 与 LTPF 合成。
@@ -45,4 +45,4 @@
 
 ## 8. GitHub 仓库链接
 - **仓库地址**：<https://github.com/liyun6666/moon_bluetooth_lc3_codec>
-- **提交记录**：已包含 16 次按子系统拆分、每次均通过 `moon check` 与单元测试的有效 Git 提交（涵盖帧几何、规范查表、双端算术译码、频谱解码、TNS、SNS、混合基 FFT/IMDCT、LTPF/PLC、多声道解码器、容器、11 组 `liblc3` 差分测试、CLI/CI、跨版本兼容与文档）。
+- **提交记录**：已包含 17 次按子系统拆分、每次均通过 `moon check` 与单元测试的有效 Git 提交（涵盖帧几何、规范查表、双端算术译码、频谱解码、TNS、SNS、混合基 FFT/IMDCT、LTPF/PLC、多声道解码器、容器、11 组 `liblc3` 差分测试、S24/Float64 与多声道隔离边界测试、CLI/CI、跨版本兼容与文档）。

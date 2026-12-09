@@ -61,7 +61,7 @@ Run the built-in CLI demo (decodes a real `google/liblc3`-encoded 16 kHz / 10 ms
 moon run cmd/main
 ```
 
-Run the full test suite (41 unit + whitebox + README doctest + `google/liblc3` differential tests) across all backends:
+Run the full test suite (47 unit + whitebox + README doctest + `google/liblc3` differential tests) across all backends:
 
 ```bash
 moon check --deny-warn
