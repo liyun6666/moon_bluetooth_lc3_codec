@@ -1,0 +1,100 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "liyun6666/moon_lc3"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const LC3_MAX_BANDS : Int32 = 64
+
+pub const LC3_MAX_CHANNELS : Int32 = 8
+
+pub const LC3_MAX_FRAME_BYTES : Int32 = 400
+
+pub const LC3_MIN_FRAME_BYTES : Int32 = 20
+
+pub fn delay_samples(FrameDuration, SampleRate) -> Int32
+
+pub fn encoded_bins(FrameDuration, SampleRate) -> Int32
+
+pub fn frame_block_bytes(FrameDuration, Int32, Int32) -> Int32
+
+pub fn frame_bytes(FrameDuration, Int32) -> Int32
+
+pub fn frame_samples(FrameDuration, SampleRate) -> Int32
+
+pub fn history_samples(FrameDuration, SampleRate) -> Int32
+
+pub fn mdct_delay_samples(FrameDuration, SampleRate) -> Int32
+
+pub fn resolve_bitrate(FrameDuration, Int32) -> Int32
+
+pub fn sat16(Int32) -> Int32
+
+pub fn sat24(Int32) -> Int32
+
+// Errors
+pub(all) suberror Lc3Error {
+  InvalidFrameDuration(Int32)
+  InvalidSampleRate(Int32)
+  InvalidUpsampleRate(Int32, Int32)
+  InvalidChannelCount(Int32)
+  InvalidFrameBytes(Int32)
+  InvalidContainer(String)
+} derive(Eq, @debug.Debug)
+pub fn Lc3Error::equal(Self, Self) -> Bool
+pub fn Lc3Error::not_equal(Self, Self) -> Bool
+pub fn Lc3Error::to_repr(Self) -> @debug.Repr
+
+// Types and methods
+pub(all) enum Bandwidth {
+  Nb
+  Wb
+  Sswb
+  Swb
+  Fb
+} derive(Eq, @debug.Debug)
+pub fn Bandwidth::equal(Self, Self) -> Bool
+pub fn Bandwidth::from_index(Int32) -> Self
+pub fn Bandwidth::index(Self) -> Int32
+pub fn Bandwidth::not_equal(Self, Self) -> Bool
+pub fn Bandwidth::to_repr(Self) -> @debug.Repr
+pub fn Bandwidth::to_srate(Self) -> SampleRate
+
+pub(all) enum DecodeStatus {
+  Ok
+  PlcConcealed
+} derive(Eq, @debug.Debug)
+pub fn DecodeStatus::equal(Self, Self) -> Bool
+pub fn DecodeStatus::not_equal(Self, Self) -> Bool
+pub fn DecodeStatus::to_repr(Self) -> @debug.Repr
+
+pub(all) enum FrameDuration {
+  Dt2m5
+  Dt5m
+  Dt7m5
+  Dt10m
+} derive(Eq, @debug.Debug)
+pub fn FrameDuration::equal(Self, Self) -> Bool
+pub fn FrameDuration::from_us(Int32) -> Self raise Lc3Error
+pub fn FrameDuration::not_equal(Self, Self) -> Bool
+pub fn FrameDuration::to_repr(Self) -> @debug.Repr
+pub fn FrameDuration::to_us(Self) -> Int32
+
+pub(all) enum SampleRate {
+  Sr8k
+  Sr16k
+  Sr24k
+  Sr32k
+  Sr48k
+} derive(Eq, @debug.Debug)
+pub fn SampleRate::equal(Self, Self) -> Bool
+pub fn SampleRate::from_hz(Int32) -> Self raise Lc3Error
+pub fn SampleRate::not_equal(Self, Self) -> Bool
+pub fn SampleRate::to_hz(Self) -> Int32
+pub fn SampleRate::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

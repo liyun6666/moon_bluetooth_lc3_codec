@@ -1,0 +1,7 @@
+_build/
+target/
+.mooncakes/
+*.wav
+*.lc3
+*.tmp
+__pycache__/
