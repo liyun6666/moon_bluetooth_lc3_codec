@@ -70,6 +70,31 @@ pub fn DecodeStatus::equal(Self, Self) -> Bool
 pub fn DecodeStatus::not_equal(Self, Self) -> Bool
 pub fn DecodeStatus::to_repr(Self) -> @debug.Repr
 
+pub struct Decoder {
+  dt : FrameDuration
+  sr : SampleRate
+  sr_pcm : SampleRate
+  ltpf : LtpfSynthesis
+  plc : PlcState
+  xh_off : Int32
+  mut xs_off : Int32
+  xd_off : Int32
+  xg_off : Int32
+  x : FixedArray[Double]
+}
+pub fn Decoder::decode_f64(Self, Bytes, FixedArray[Double], offset? : Int32, stride? : Int32) -> DecodeStatus raise Lc3Error
+pub fn Decoder::decode_plc_f64(Self, FixedArray[Double], offset? : Int32, stride? : Int32) -> DecodeStatus
+pub fn Decoder::decode_plc_s16(Self, FixedArray[Int32], offset? : Int32, stride? : Int32) -> DecodeStatus
+pub fn Decoder::decode_s16(Self, Bytes, FixedArray[Int32], offset? : Int32, stride? : Int32) -> DecodeStatus raise Lc3Error
+pub fn Decoder::decode_s16_slice(Self, Bytes, Int32, Int32, FixedArray[Int32], out_offset? : Int32, stride? : Int32) -> DecodeStatus raise Lc3Error
+pub fn Decoder::decode_s24(Self, Bytes, FixedArray[Int32], offset? : Int32, stride? : Int32) -> DecodeStatus raise Lc3Error
+pub fn Decoder::delay_samples(Self) -> Int32
+pub fn Decoder::frame_duration(Self) -> FrameDuration
+pub fn Decoder::frame_samples(Self) -> Int32
+pub fn Decoder::new(FrameDuration, SampleRate, sr_pcm? : SampleRate) -> Self raise Lc3Error
+pub fn Decoder::pcm_sample_rate(Self) -> SampleRate
+pub fn Decoder::sample_rate(Self) -> SampleRate
+
 pub(all) enum FrameDuration {
   Dt2m5
   Dt5m
@@ -81,6 +106,20 @@ pub fn FrameDuration::from_us(Int32) -> Self raise Lc3Error
 pub fn FrameDuration::not_equal(Self, Self) -> Bool
 pub fn FrameDuration::to_repr(Self) -> @debug.Repr
 pub fn FrameDuration::to_us(Self) -> Int32
+
+type LtpfSynthesis
+
+pub struct MultiChannelDecoder {
+  channels : Int32
+  decoders : FixedArray[Decoder]
+}
+pub fn MultiChannelDecoder::channels(Self) -> Int32
+pub fn MultiChannelDecoder::decode_block_s16(Self, Bytes, FixedArray[Int32]) -> Int32 raise Lc3Error
+pub fn MultiChannelDecoder::delay_samples(Self) -> Int32
+pub fn MultiChannelDecoder::frame_samples(Self) -> Int32
+pub fn MultiChannelDecoder::new(FrameDuration, SampleRate, Int32, sr_pcm? : SampleRate) -> Self raise Lc3Error
+
+type PlcState
 
 pub(all) enum SampleRate {
   Sr8k

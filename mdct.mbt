@@ -313,6 +313,7 @@ fn imdct_window(
 ) -> Unit {
   let table_idx = dt.index() * 5 + sr.index()
   let win_base = mdct_win_offsets[table_idx]
+  let _ = mdct_win_len[table_idx]
   let n4 = frame_samples(dt, sr) >> 1
   let nd = mdct_delay_samples(dt, sr)
   let mut w2 = win_base

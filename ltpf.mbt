@@ -9,7 +9,7 @@ priv struct LtpfData {
 }
 
 ///|
-priv struct LtpfSynthesis {
+struct LtpfSynthesis {
   mut active : Bool
   mut pitch : Int32
   c : FixedArray[Double]
