@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub const LC3_FILE_MAGIC : Int32 = 0xCC1C
+
 pub const LC3_MAX_BANDS : Int32 = 64
 
 pub const LC3_MAX_CHANNELS : Int32 = 8
@@ -15,6 +17,8 @@ pub const LC3_MAX_FRAME_BYTES : Int32 = 400
 pub const LC3_MIN_FRAME_BYTES : Int32 = 20
 
 pub fn delay_samples(FrameDuration, SampleRate) -> Int32
+
+pub fn encode_wav_s16(FixedArray[Int32], Int32, Int32) -> Bytes
 
 pub fn encoded_bins(FrameDuration, SampleRate) -> Int32
 
@@ -27,6 +31,8 @@ pub fn frame_samples(FrameDuration, SampleRate) -> Int32
 pub fn history_samples(FrameDuration, SampleRate) -> Int32
 
 pub fn mdct_delay_samples(FrameDuration, SampleRate) -> Int32
+
+pub fn parse_wav_s16(Bytes) -> WavS16 raise Lc3Error
 
 pub fn resolve_bitrate(FrameDuration, Int32) -> Int32
 
@@ -107,6 +113,26 @@ pub fn FrameDuration::not_equal(Self, Self) -> Bool
 pub fn FrameDuration::to_repr(Self) -> @debug.Repr
 pub fn FrameDuration::to_us(Self) -> Int32
 
+pub struct Lc3File {
+  header : Lc3Header
+  frames : Array[Bytes]
+}
+pub fn Lc3File::decode_pcm_s16(Self, sr_pcm? : SampleRate) -> (FixedArray[Int32], Int32, Int32) raise Lc3Error
+pub fn Lc3File::decode_to_wav(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
+pub fn Lc3File::parse(Bytes) -> Self raise Lc3Error
+
+pub struct Lc3Header {
+  frame_duration : FrameDuration
+  sample_rate : SampleRate
+  bitrate : Int32
+  channels : Int32
+  total_samples : Int32
+  hrmode : Bool
+} derive(Eq, @debug.Debug)
+pub fn Lc3Header::equal(Self, Self) -> Bool
+pub fn Lc3Header::not_equal(Self, Self) -> Bool
+pub fn Lc3Header::to_repr(Self) -> @debug.Repr
+
 type LtpfSynthesis
 
 pub struct MultiChannelDecoder {
@@ -133,6 +159,12 @@ pub fn SampleRate::from_hz(Int32) -> Self raise Lc3Error
 pub fn SampleRate::not_equal(Self, Self) -> Bool
 pub fn SampleRate::to_hz(Self) -> Int32
 pub fn SampleRate::to_repr(Self) -> @debug.Repr
+
+pub struct WavS16 {
+  sample_rate : Int32
+  channels : Int32
+  samples : FixedArray[Int32]
+}
 
 // Type aliases
 
