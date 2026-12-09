@@ -117,7 +117,7 @@ fn BitReader::get_bits_left(self : BitReader) -> Int32 {
 
 ///|
 fn BitReader::check_bits(self : BitReader) -> Bool {
-  self.bits_left_signed() >= 0 && not(self.ac_error)
+  self.bits_left_signed() >= 0 && !self.ac_error
 }
 
 ///|
