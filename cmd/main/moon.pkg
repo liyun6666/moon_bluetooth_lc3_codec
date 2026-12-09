@@ -1,0 +1,6 @@
+import {
+  "moonbitlang/core/debug",
+  "liyun6666/moon_lc3" @lc3,
+}
+
+pkgtype(kind: "executable")
