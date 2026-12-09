@@ -26,7 +26,26 @@ pub(all) enum FrameDuration {
   Dt5m
   Dt7m5
   Dt10m
-} derive(Debug, Eq)
+}
+
+///|
+pub impl Eq for FrameDuration with fn equal(self, other) {
+  match (self, other) {
+    (Dt2m5, Dt2m5) | (Dt5m, Dt5m) | (Dt7m5, Dt7m5) | (Dt10m, Dt10m) => true
+    _ => false
+  }
+}
+
+///|
+pub impl @debug.Debug for FrameDuration with fn to_repr(self) {
+  let name = match self {
+    Dt2m5 => "Dt2m5"
+    Dt5m => "Dt5m"
+    Dt7m5 => "Dt7m5"
+    Dt10m => "Dt10m"
+  }
+  @debug.Repr::ctor(name, [])
+}
 
 ///|
 pub extend FrameDuration with Eq::{equal, not_equal}
@@ -42,7 +61,31 @@ pub(all) enum SampleRate {
   Sr24k
   Sr32k
   Sr48k
-} derive(Debug, Eq)
+}
+
+///|
+pub impl Eq for SampleRate with fn equal(self, other) {
+  match (self, other) {
+    (Sr8k, Sr8k)
+    | (Sr16k, Sr16k)
+    | (Sr24k, Sr24k)
+    | (Sr32k, Sr32k)
+    | (Sr48k, Sr48k) => true
+    _ => false
+  }
+}
+
+///|
+pub impl @debug.Debug for SampleRate with fn to_repr(self) {
+  let name = match self {
+    Sr8k => "Sr8k"
+    Sr16k => "Sr16k"
+    Sr24k => "Sr24k"
+    Sr32k => "Sr32k"
+    Sr48k => "Sr48k"
+  }
+  @debug.Repr::ctor(name, [])
+}
 
 ///|
 pub extend SampleRate with Eq::{equal, not_equal}
@@ -58,7 +101,27 @@ pub(all) enum Bandwidth {
   Sswb
   Swb
   Fb
-} derive(Debug, Eq)
+}
+
+///|
+pub impl Eq for Bandwidth with fn equal(self, other) {
+  match (self, other) {
+    (Nb, Nb) | (Wb, Wb) | (Sswb, Sswb) | (Swb, Swb) | (Fb, Fb) => true
+    _ => false
+  }
+}
+
+///|
+pub impl @debug.Debug for Bandwidth with fn to_repr(self) {
+  let name = match self {
+    Nb => "Nb"
+    Wb => "Wb"
+    Sswb => "Sswb"
+    Swb => "Swb"
+    Fb => "Fb"
+  }
+  @debug.Repr::ctor(name, [])
+}
 
 ///|
 pub extend Bandwidth with Eq::{equal, not_equal}
@@ -73,7 +136,24 @@ pub(all) enum DecodeStatus {
   Ok
   /// Packet Loss Concealment (PLC) was invoked (missing frame or corrupted bitstream).
   PlcConcealed
-} derive(Debug, Eq)
+}
+
+///|
+pub impl Eq for DecodeStatus with fn equal(self, other) {
+  match (self, other) {
+    (Ok, Ok) | (PlcConcealed, PlcConcealed) => true
+    _ => false
+  }
+}
+
+///|
+pub impl @debug.Debug for DecodeStatus with fn to_repr(self) {
+  let name = match self {
+    Ok => "Ok"
+    PlcConcealed => "PlcConcealed"
+  }
+  @debug.Repr::ctor(name, [])
+}
 
 ///|
 pub extend DecodeStatus with Eq::{equal, not_equal}
@@ -90,7 +170,42 @@ pub(all) suberror Lc3Error {
   InvalidChannelCount(Int32)
   InvalidFrameBytes(Int32)
   InvalidContainer(String)
-} derive(Debug, Eq)
+}
+
+///|
+pub impl Eq for Lc3Error with fn equal(self, other) {
+  match (self, other) {
+    (InvalidFrameDuration(a), InvalidFrameDuration(b)) => a == b
+    (InvalidSampleRate(a), InvalidSampleRate(b)) => a == b
+    (InvalidUpsampleRate(a1, a2), InvalidUpsampleRate(b1, b2)) =>
+      a1 == b1 && a2 == b2
+    (InvalidChannelCount(a), InvalidChannelCount(b)) => a == b
+    (InvalidFrameBytes(a), InvalidFrameBytes(b)) => a == b
+    (InvalidContainer(a), InvalidContainer(b)) => a == b
+    _ => false
+  }
+}
+
+///|
+pub impl @debug.Debug for Lc3Error with fn to_repr(self) {
+  match self {
+    InvalidFrameDuration(v) =>
+      @debug.Repr::ctor("InvalidFrameDuration", [(None, @debug.Repr(v))])
+    InvalidSampleRate(v) =>
+      @debug.Repr::ctor("InvalidSampleRate", [(None, @debug.Repr(v))])
+    InvalidUpsampleRate(a, b) =>
+      @debug.Repr::ctor("InvalidUpsampleRate", [
+        (None, @debug.Repr(a)),
+        (None, @debug.Repr(b)),
+      ])
+    InvalidChannelCount(v) =>
+      @debug.Repr::ctor("InvalidChannelCount", [(None, @debug.Repr(v))])
+    InvalidFrameBytes(v) =>
+      @debug.Repr::ctor("InvalidFrameBytes", [(None, @debug.Repr(v))])
+    InvalidContainer(s) =>
+      @debug.Repr::ctor("InvalidContainer", [(None, @debug.Repr(s))])
+  }
+}
 
 ///|
 pub extend Lc3Error with Eq::{equal, not_equal}

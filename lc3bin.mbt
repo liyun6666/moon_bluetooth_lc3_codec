@@ -13,7 +13,29 @@ pub struct Lc3Header {
   channels : Int32
   total_samples : Int32
   hrmode : Bool
-} derive(Debug, Eq)
+}
+
+///|
+pub impl Eq for Lc3Header with fn equal(self, other) {
+  self.frame_duration == other.frame_duration &&
+  self.sample_rate == other.sample_rate &&
+  self.bitrate == other.bitrate &&
+  self.channels == other.channels &&
+  self.total_samples == other.total_samples &&
+  self.hrmode == other.hrmode
+}
+
+///|
+pub impl @debug.Debug for Lc3Header with fn to_repr(self) {
+  @debug.Repr::record({
+    "frame_duration": @debug.Repr(self.frame_duration),
+    "sample_rate": @debug.Repr(self.sample_rate),
+    "bitrate": @debug.Repr(self.bitrate),
+    "channels": @debug.Repr(self.channels),
+    "total_samples": @debug.Repr(self.total_samples),
+    "hrmode": @debug.Repr(self.hrmode),
+  })
+}
 
 ///|
 pub extend Lc3Header with Eq::{equal, not_equal}

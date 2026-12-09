@@ -45,4 +45,4 @@
 
 ## 8. GitHub 仓库链接
 - **仓库地址**：<https://github.com/liyun6666/moon_lc3>
-- **提交记录**：已包含 13 次按子系统拆分、每次均通过 `moon check` 与单元测试的有效 Git 提交（涵盖帧几何、规范查表、双端算术译码、频谱解码、TNS、SNS、混合基 FFT/IMDCT、LTPF/PLC、多声道解码器、容器、11 组 `liblc3` 差分测试、CLI/CI 与文档）。
+- **提交记录**：已包含 14 次按子系统拆分、每次均通过 `moon check` 与单元测试的有效 Git 提交（涵盖帧几何、规范查表、双端算术译码、频谱解码、TNS、SNS、混合基 FFT/IMDCT、LTPF/PLC、多声道解码器、容器、11 组 `liblc3` 差分测试、CLI/CI、跨版本兼容与文档）。
