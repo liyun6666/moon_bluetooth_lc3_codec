@@ -1,6 +1,6 @@
 import {
   "moonbitlang/core/debug",
-  "liyun6666/moon_lc3" @lc3,
+  "liyun6666/bluetooth_lc3_codec" @lc3,
 }
 
 pkgtype(kind: "executable")

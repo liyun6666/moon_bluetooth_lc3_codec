@@ -1,5 +1,5 @@
 ///|
-/// Golden differential tests verifying `moon_lc3` against compiled `google/liblc3`
+/// Golden differential tests verifying `bluetooth_lc3_codec` against compiled `google/liblc3`
 /// (`elc3` / `dlc3`) across all 5 LC3 sample rates (8–48 kHz), 7.5 ms & 10 ms
 /// frame durations, low/high bitrates (including LSB mode), stereo, upsampling,
 /// and Packet Loss Concealment (PLC).
@@ -92,7 +92,7 @@ test "liblc3 differential: sr8k_10m_24k_mono" {
     -2344, -1885, 77, 1713, 1725, 992, -1227, -3214, -4158, -5257, -4856, -7768,
     -8519,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 8000)
   assert_eq(plc_cnt, 0)
@@ -203,7 +203,7 @@ test "liblc3 differential: sr16k_10m_32k_mono" {
     -1288, -2794, -3288, -3526, -3685, -4707, -5330, -5941, -5687, -5536, -6306,
     -8559, -10019, -8336,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 16000)
   assert_eq(plc_cnt, 0)
@@ -290,7 +290,7 @@ test "liblc3 differential: sr16k_7m5_32k_mono" {
     -6661, -5156, -3138, -15, 3006, 5327, 7091, 8964, 11064, 12427, 12729, 11413,
     10285, 7810,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 16000)
   assert_eq(plc_cnt, 0)
@@ -425,7 +425,7 @@ test "liblc3 differential: sr24k_10m_48k_mono" {
     -16760, -16795, -16830, -16814, -16551, -15769, -14603, -12810, -11026, -9278,
     -7670, -6289, -4707, -3140, -1299, 410, 1573, 2786, 3749, 3598, 2816,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 24000)
   assert_eq(plc_cnt, 0)
@@ -600,7 +600,7 @@ test "liblc3 differential: sr32k_10m_64k_mono" {
     -6948, -5858, -4829, -3542, -2412, -1085, 195, 1562, 2434, 2837, 3311, 3826,
     4180, 3258,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 32000)
   assert_eq(plc_cnt, 0)
@@ -855,7 +855,7 @@ test "liblc3 differential: sr48k_10m_96k_mono" {
     -4817, -3992, -3180, -2322, -1427, -529, 292, 1056, 1822, 2421, 2866, 3222, 3579,
     3662, 3503, 3987, 4401, 3351,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 48000)
   assert_eq(plc_cnt, 0)
@@ -1060,7 +1060,7 @@ test "liblc3 differential: sr48k_7m5_128k_mono" {
     -4336, -4722, -4876, -5074, -5025, -5057, -4990, -4648, -4707, -4438, -4659,
     -4613, -4615, -5424, -4868, -6212, -5841,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 48000)
   assert_eq(plc_cnt, 0)
@@ -1183,7 +1183,7 @@ test "liblc3 differential: sr16k_10m_96k_lsb" {
     -10095, -11554, -13638, -15536, -16535, -16761, -16827, -16870, -16289, -14518,
     -11860, -9164, -6946, -4833, -2306, 356, 2408, 3419, 3877,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 16000)
   assert_eq(plc_cnt, 0)
@@ -1571,7 +1571,7 @@ test "liblc3 differential: sr48k_10m_160k_stereo" {
     8074, 6869, 7560, 6135, 7291, 5634, 7099, 5531, 6743, 5498, 6344, 5229, 5983,
     4705, 5731, 4040, 5486, 3252, 4577, 2400, 3005, 1481,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16()
   assert_eq(out_hz, 48000)
   assert_eq(plc_cnt, 0)
@@ -1800,7 +1800,7 @@ test "liblc3 differential: sr16k_to_48k_upsample" {
     -2182, -1329, -467, 332, 1003, 1541, 2008, 2475, 2944, 3317, 3440, 3215, 2684,
     2019,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
   let (pcm, out_hz, plc_cnt) = lc3_file.decode_pcm_s16(sr_pcm=Sr48k)
   assert_eq(out_hz, 48000)
   assert_eq(plc_cnt, 0)
@@ -1896,8 +1896,8 @@ test "liblc3 differential: plc_2_lost_frames_and_recovery_16k_10m" {
     3882, 2986, 2929, 3576, 4183, 4360, 4507, 5152, 6092, 6499, 5900, 4719, 3682,
     2876, 1725, -84, -2003, -3160, -3360, -3216, -3259, -3224, -2465,
   ]
-  let lc3_file = @moon_lc3.Lc3File::parse(lc3_data)
-  let dec = @moon_lc3.Decoder::new(Dt10m, Sr16k)
+  let lc3_file = @bluetooth_lc3_codec.Lc3File::parse(lc3_data)
+  let dec = @bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
   let out : FixedArray[Int32] = FixedArray::make(800, 0)
   for f = 0; f < 5; f = f + 1 {
     let st = if f == 2 || f == 3 {

@@ -1,10 +1,10 @@
 # 项目申报书
 
 ## 1. 项目名称
-`moon_lc3`（模块名：`liyun6666/moon_lc3`）
+`bluetooth_lc3_codec`（模块名：`liyun6666/bluetooth_lc3_codec`）
 
 ## 2. 项目简介
-`moon_lc3` 是面向 **Bluetooth SIG LC3 v1.0** 与 **ETSI TS 103 634**（非高分辨率模式）标准的纯 MoonBit 音频编解码库，零 C/FFI 依赖，可直接编译运行于 `wasm-gc`、`js` 与 `native` 三端。项目目前已交付 `0.1.0` 完整 LC3 解码器、丢包隐藏（PLC）与 `.lc3`/`.wav` 容器读写，并通过了与 Google 官方参考实现 `google/liblc3` 的全采样率/双帧长/立体声/PLC 逐样差分对拍（`Max Abs Diff ≤ 1 LSB`，`RMS ≤ 0.05 LSB`）；下一阶段（`0.2.0`）将补齐完整 LC3 编码器与双向互操作验证。
+`bluetooth_lc3_codec` 是面向 **Bluetooth SIG LC3 v1.0** 与 **ETSI TS 103 634**（非高分辨率模式）标准的纯 MoonBit 音频编解码库，零 C/FFI 依赖，可直接编译运行于 `wasm-gc`、`js` 与 `native` 三端。项目目前已交付 `0.1.0` 完整 LC3 解码器、丢包隐藏（PLC）与 `.lc3`/`.wav` 容器读写，并通过了与 Google 官方参考实现 `google/liblc3` 的全采样率/双帧长/立体声/PLC 逐样差分对拍（`Max Abs Diff ≤ 1 LSB`，`RMS ≤ 0.05 LSB`）；下一阶段（`0.2.0`）将补齐完整 LC3 编码器与双向互操作验证。
 
 ## 3. 项目方向与通用性说明
 - **项目方向**：基础工具库 / 多媒体编解码底层组件。
@@ -32,7 +32,7 @@
   - 8/16/24/32/48 kHz、2.5/5/7.5/10 ms、1–8 声道 API、`.lc3`/`.wav` 容器、`cmd/main` 演示程序、三端 CI 与 11 组 `liblc3` 黄金差分测试。
 - **`0.2.0`（终验扩展计划）**：
   - 完整 LC3 编码器（`BitWriter`、正向 MDCT、攻击/带宽检测、SNS 码本与 MPVQ 搜索、TNS Levinson-Durbin LPC、LTPF 基音搜索、全局增益码率控制环、`.lc3` 容器写出）；
-  - 双向 `moon_lc3 <-> google/liblc3` 互操作测试集与三端实时率基准报告。
+  - 双向 `bluetooth_lc3_codec <-> google/liblc3` 互操作测试集与三端实时率基准报告。
 - **非目标**：不实现 BLE HCI/ISO 无线链路层，不依赖任何 C FFI 运行时。
 
 ## 6. 项目来源属性
@@ -44,5 +44,5 @@
 - **许可证**：Apache License 2.0（本项目采用一致的 `Apache-2.0`，并在 `README.md` 与 `NOTICE` 中显式注明来源与版权声明）
 
 ## 8. GitHub 仓库链接
-- **仓库地址**：<https://github.com/liyun6666/moon_lc3>
-- **提交记录**：已包含 14 次按子系统拆分、每次均通过 `moon check` 与单元测试的有效 Git 提交（涵盖帧几何、规范查表、双端算术译码、频谱解码、TNS、SNS、混合基 FFT/IMDCT、LTPF/PLC、多声道解码器、容器、11 组 `liblc3` 差分测试、CLI/CI、跨版本兼容与文档）。
+- **仓库地址**：<https://github.com/liyun6666/bluetooth_lc3_codec>
+- **提交记录**：已包含 15 次按子系统拆分、每次均通过 `moon check` 与单元测试的有效 Git 提交（涵盖帧几何、规范查表、双端算术译码、频谱解码、TNS、SNS、混合基 FFT/IMDCT、LTPF/PLC、多声道解码器、容器、11 组 `liblc3` 差分测试、CLI/CI、跨版本兼容与文档）。

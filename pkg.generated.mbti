@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "liyun6666/moon_lc3"
+package "liyun6666/bluetooth_lc3_codec"
 
 import {
   "moonbitlang/core/debug",
@@ -48,10 +48,12 @@ pub(all) suberror Lc3Error {
   InvalidChannelCount(Int32)
   InvalidFrameBytes(Int32)
   InvalidContainer(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn Lc3Error::equal(Self, Self) -> Bool
 pub fn Lc3Error::not_equal(Self, Self) -> Bool
 pub fn Lc3Error::to_repr(Self) -> @debug.Repr
+pub impl Eq for Lc3Error
+pub impl @debug.Debug for Lc3Error
 
 // Types and methods
 pub(all) enum Bandwidth {
@@ -60,21 +62,25 @@ pub(all) enum Bandwidth {
   Sswb
   Swb
   Fb
-} derive(Eq, @debug.Debug)
+}
 pub fn Bandwidth::equal(Self, Self) -> Bool
 pub fn Bandwidth::from_index(Int32) -> Self
 pub fn Bandwidth::index(Self) -> Int32
 pub fn Bandwidth::not_equal(Self, Self) -> Bool
 pub fn Bandwidth::to_repr(Self) -> @debug.Repr
 pub fn Bandwidth::to_srate(Self) -> SampleRate
+pub impl Eq for Bandwidth
+pub impl @debug.Debug for Bandwidth
 
 pub(all) enum DecodeStatus {
   Ok
   PlcConcealed
-} derive(Eq, @debug.Debug)
+}
 pub fn DecodeStatus::equal(Self, Self) -> Bool
 pub fn DecodeStatus::not_equal(Self, Self) -> Bool
 pub fn DecodeStatus::to_repr(Self) -> @debug.Repr
+pub impl Eq for DecodeStatus
+pub impl @debug.Debug for DecodeStatus
 
 pub struct Decoder {
   dt : FrameDuration
@@ -106,12 +112,14 @@ pub(all) enum FrameDuration {
   Dt5m
   Dt7m5
   Dt10m
-} derive(Eq, @debug.Debug)
+}
 pub fn FrameDuration::equal(Self, Self) -> Bool
 pub fn FrameDuration::from_us(Int32) -> Self raise Lc3Error
 pub fn FrameDuration::not_equal(Self, Self) -> Bool
 pub fn FrameDuration::to_repr(Self) -> @debug.Repr
 pub fn FrameDuration::to_us(Self) -> Int32
+pub impl Eq for FrameDuration
+pub impl @debug.Debug for FrameDuration
 
 pub struct Lc3File {
   header : Lc3Header
@@ -128,10 +136,12 @@ pub struct Lc3Header {
   channels : Int32
   total_samples : Int32
   hrmode : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn Lc3Header::equal(Self, Self) -> Bool
 pub fn Lc3Header::not_equal(Self, Self) -> Bool
 pub fn Lc3Header::to_repr(Self) -> @debug.Repr
+pub impl Eq for Lc3Header
+pub impl @debug.Debug for Lc3Header
 
 type LtpfSynthesis
 
@@ -153,12 +163,14 @@ pub(all) enum SampleRate {
   Sr24k
   Sr32k
   Sr48k
-} derive(Eq, @debug.Debug)
+}
 pub fn SampleRate::equal(Self, Self) -> Bool
 pub fn SampleRate::from_hz(Int32) -> Self raise Lc3Error
 pub fn SampleRate::not_equal(Self, Self) -> Bool
 pub fn SampleRate::to_hz(Self) -> Int32
 pub fn SampleRate::to_repr(Self) -> @debug.Repr
+pub impl Eq for SampleRate
+pub impl @debug.Debug for SampleRate
 
 pub struct WavS16 {
   sample_rate : Int32
