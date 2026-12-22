@@ -56,6 +56,8 @@ pub impl Eq for Lc3Error
 pub impl @debug.Debug for Lc3Error
 
 // Types and methods
+type AttDetState
+
 pub(all) enum Bandwidth {
   Nb
   Wb
@@ -107,6 +109,31 @@ pub fn Decoder::new(FrameDuration, SampleRate, sr_pcm? : SampleRate) -> Self rai
 pub fn Decoder::pcm_sample_rate(Self) -> SampleRate
 pub fn Decoder::sample_rate(Self) -> SampleRate
 
+pub struct Encoder {
+  dt : FrameDuration
+  sr : SampleRate
+  sr_pcm : SampleRate
+  mut ltpf_bypass : Bool
+  attdet : AttDetState
+  ltpf : LtpfAnalysis
+  spec : SpecAnalysis
+  xt_off : Int32
+  xs_off : Int32
+  xd_off : Int32
+  xt : FixedArray[Int32]
+  x : FixedArray[Double]
+}
+pub fn Encoder::delay_samples(Self) -> Int32
+pub fn Encoder::disable_ltpf(Self) -> Unit
+pub fn Encoder::encode_f64(Self, FixedArray[Double], Int32, offset? : Int32, stride? : Int32) -> Bytes raise Lc3Error
+pub fn Encoder::encode_s16(Self, FixedArray[Int32], Int32, offset? : Int32, stride? : Int32) -> Bytes raise Lc3Error
+pub fn Encoder::encode_s24(Self, FixedArray[Int32], Int32, offset? : Int32, stride? : Int32) -> Bytes raise Lc3Error
+pub fn Encoder::frame_duration(Self) -> FrameDuration
+pub fn Encoder::frame_samples(Self) -> Int32
+pub fn Encoder::new(FrameDuration, SampleRate, sr_pcm? : SampleRate) -> Self raise Lc3Error
+pub fn Encoder::pcm_sample_rate(Self) -> SampleRate
+pub fn Encoder::sample_rate(Self) -> SampleRate
+
 pub(all) enum FrameDuration {
   Dt2m5
   Dt5m
@@ -127,7 +154,9 @@ pub struct Lc3File {
 }
 pub fn Lc3File::decode_pcm_s16(Self, sr_pcm? : SampleRate) -> (FixedArray[Int32], Int32, Int32) raise Lc3Error
 pub fn Lc3File::decode_to_wav(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
+pub fn Lc3File::from_pcm_s16(FrameDuration, SampleRate, Int32, Int32, FixedArray[Int32], sr_pcm? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::parse(Bytes) -> Self raise Lc3Error
+pub fn Lc3File::to_bytes(Self) -> Bytes
 
 pub struct Lc3Header {
   frame_duration : FrameDuration
@@ -143,6 +172,8 @@ pub fn Lc3Header::to_repr(Self) -> @debug.Repr
 pub impl Eq for Lc3Header
 pub impl @debug.Debug for Lc3Header
 
+type LtpfAnalysis
+
 type LtpfSynthesis
 
 pub struct MultiChannelDecoder {
@@ -154,6 +185,17 @@ pub fn MultiChannelDecoder::decode_block_s16(Self, Bytes, FixedArray[Int32]) -> 
 pub fn MultiChannelDecoder::delay_samples(Self) -> Int32
 pub fn MultiChannelDecoder::frame_samples(Self) -> Int32
 pub fn MultiChannelDecoder::new(FrameDuration, SampleRate, Int32, sr_pcm? : SampleRate) -> Self raise Lc3Error
+
+pub struct MultiChannelEncoder {
+  channels : Int32
+  encoders : FixedArray[Encoder]
+}
+pub fn MultiChannelEncoder::channels(Self) -> Int32
+pub fn MultiChannelEncoder::delay_samples(Self) -> Int32
+pub fn MultiChannelEncoder::disable_ltpf(Self) -> Unit
+pub fn MultiChannelEncoder::encode_block_s16(Self, FixedArray[Int32], Int32) -> Bytes raise Lc3Error
+pub fn MultiChannelEncoder::frame_samples(Self) -> Int32
+pub fn MultiChannelEncoder::new(FrameDuration, SampleRate, Int32, sr_pcm? : SampleRate) -> Self raise Lc3Error
 
 type PlcState
 
@@ -171,6 +213,8 @@ pub fn SampleRate::to_hz(Self) -> Int32
 pub fn SampleRate::to_repr(Self) -> @debug.Repr
 pub impl Eq for SampleRate
 pub impl @debug.Debug for SampleRate
+
+type SpecAnalysis
 
 pub struct WavS16 {
   sample_rate : Int32

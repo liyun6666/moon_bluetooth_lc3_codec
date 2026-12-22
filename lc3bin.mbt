@@ -103,9 +103,7 @@ pub fn Lc3File::parse(data : Bytes) -> Lc3File raise Lc3Error {
     false
   }
   if hrmode {
-    raise InvalidContainer(
-      "LC3plus High-Resolution mode is not enabled in 0.1.0",
-    )
+    raise InvalidContainer("LC3plus High-Resolution mode is not supported")
   }
   if channels < 1 || channels > LC3_MAX_CHANNELS {
     raise InvalidChannelCount(channels)
@@ -134,6 +132,114 @@ pub fn Lc3File::parse(data : Bytes) -> Lc3File raise Lc3Error {
     hrmode,
   }
   { header, frames, }
+}
+
+///|
+
+///|
+/// Encode interleaved S16 PCM samples into an in-memory `.lc3` container.
+///
+/// Appends codec delay compensation zeros so decoding with `decode_pcm_s16`
+/// yields the exact time-aligned original sample count.
+pub fn Lc3File::from_pcm_s16(
+  dt : FrameDuration,
+  sr : SampleRate,
+  bitrate : Int32,
+  channels : Int32,
+  pcm : FixedArray[Int32],
+  sr_pcm? : SampleRate,
+) -> Lc3File raise Lc3Error {
+  if channels < 1 || channels > LC3_MAX_CHANNELS {
+    raise InvalidChannelCount(channels)
+  }
+  if pcm.length() % channels != 0 {
+    raise InvalidContainer(
+      "PCM sample count must be divisible by channel count",
+    )
+  }
+  let in_sr = match sr_pcm {
+    Some(s) => s
+    None => sr
+  }
+  let menc = MultiChannelEncoder::new(dt, sr, channels, sr_pcm=in_sr)
+  let frame_s = menc.frame_samples()
+  let delay_s = menc.delay_samples()
+  let block_bytes = frame_block_bytes(dt, channels, bitrate)
+  let total_in_samples = pcm.length() / channels
+  let encode_samples = total_in_samples + delay_s
+  let frame_pcm : FixedArray[Int32] = FixedArray::make(frame_s * channels, 0)
+  let frames : Array[Bytes] = []
+  let mut pos = 0
+  while pos < encode_samples {
+    for k = 0; k < frame_pcm.length(); k = k + 1 {
+      frame_pcm[k] = 0
+    }
+    let avail = total_in_samples - pos
+    let ncopy = if avail <= 0 {
+      0
+    } else if avail < frame_s {
+      avail
+    } else {
+      frame_s
+    }
+    for s = 0; s < ncopy; s = s + 1 {
+      let src_base = (pos + s) * channels
+      let dst_base = s * channels
+      for ch = 0; ch < channels; ch = ch + 1 {
+        frame_pcm[dst_base + ch] = pcm[src_base + ch]
+      }
+    }
+    frames.push(menc.encode_block_s16(frame_pcm, block_bytes))
+    pos += frame_s
+  }
+  let total_coded_samples = if in_sr == sr {
+    total_in_samples
+  } else {
+    (total_in_samples.to_int64() *
+    sr.to_hz().to_int64() /
+    in_sr.to_hz().to_int64()).to_int()
+  }
+  let header : Lc3Header = {
+    frame_duration: dt,
+    sample_rate: sr,
+    bitrate: resolve_bitrate(dt, block_bytes),
+    channels,
+    total_samples: total_coded_samples,
+    hrmode: false,
+  }
+  { header, frames, }
+}
+
+///|
+/// Serialize this `Lc3File` container to standard `0xCC1C` `.lc3` binary format.
+pub fn Lc3File::to_bytes(self : Lc3File) -> Bytes {
+  let hdr = self.header
+  let mut total_len = 18
+  for i = 0; i < self.frames.length(); i = i + 1 {
+    total_len += 2 + self.frames[i].length()
+  }
+  let out : FixedArray[Byte] = FixedArray::make(total_len, b'\x00')
+  write_u16_le(out, 0, LC3_FILE_MAGIC)
+  write_u16_le(out, 2, 18)
+  write_u16_le(out, 4, hdr.sample_rate.to_hz() / 100)
+  write_u16_le(out, 6, hdr.bitrate / 100)
+  write_u16_le(out, 8, hdr.channels)
+  write_u16_le(out, 10, hdr.frame_duration.to_us() / 10)
+  write_u16_le(out, 12, 0)
+  write_u16_le(out, 14, hdr.total_samples & 0xFFFF)
+  write_u16_le(out, 16, (hdr.total_samples >> 16) & 0xFFFF)
+  let mut pos = 18
+  for i = 0; i < self.frames.length(); i = i + 1 {
+    let f = self.frames[i]
+    let n = f.length()
+    write_u16_le(out, pos, n)
+    pos += 2
+    for k = 0; k < n; k = k + 1 {
+      out[pos + k] = f[k]
+    }
+    pos += n
+  }
+  Bytes::makei(total_len, fn(i) { out[i] })
 }
 
 ///|
