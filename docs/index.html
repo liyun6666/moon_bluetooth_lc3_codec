@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>moon_bluetooth_lc3_codec — Wasm-GC Audio Playground</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #d8dee6;
+      --text: #1b2430;
+      --muted: #5a6573;
+      --accent: #1f5fbf;
+      --accent-soft: #e9f0fb;
+      --plc: #b45309;
+      --plc-bg: rgba(217, 119, 6, 0.14);
+      --err: #b91c1c;
+      --ok: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    h1 {
+      font-size: 1.45rem;
+      margin: 0 0 6px;
+      font-weight: 600;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0 0 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      font-size: 0.98rem;
+      margin: 0 0 12px;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px 14px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    select, input[type="number"], input[type="file"] {
+      font: inherit;
+      font-size: 0.88rem;
+      color: var(--text);
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      font: inherit;
+      font-size: 0.86rem;
+      padding: 7px 14px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .metric {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: #fafbfc;
+    }
+    .metric .k {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .metric .v {
+      font-size: 1rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    canvas {
+      width: 100%;
+      height: 160px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: #fff;
+      display: block;
+    }
+    .status {
+      font-size: 0.85rem;
+      padding: 8px 10px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+    .status.ok { color: var(--ok); background: #eef9f1; }
+    .status.err { color: var(--err); background: #fef2f2; }
+    .legend {
+      display: flex;
+      gap: 16px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 3px;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    .note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>moon_bluetooth_lc3_codec — Wasm-GC Audio Playground</h1>
+    <p class="subtitle">
+      Pure MoonBit Bluetooth LE Audio LC3 (v1.0 / ETSI TS 103 634 non-HR) encoder, decoder, and PLC running client-side via WebAssembly GC (<code>wasm_demo.wasm</code>, 0 host imports).
+    </p>
+
+    <div id="status" class="status">Loading <code>wasm_demo.wasm</code>…</div>
+
+    <section class="card">
+      <h2>1. 编解码参数与信号源 / Codec Parameters &amp; Input</h2>
+      <div class="grid">
+        <label>信号源 (Source)
+          <select id="signalKind">
+            <option value="speech">合成语音谐波扫频 (Harmonic sweep)</option>
+            <option value="chord">双音和弦 (440 + 1320 Hz chord)</option>
+            <option value="transient">瞬态脉冲序列 (Transient burst)</option>
+          </select>
+        </label>
+        <label>采样率 (Sample Rate)
+          <select id="srHz">
+            <option value="8000">8 kHz (NB)</option>
+            <option value="16000" selected>16 kHz (WB)</option>
+            <option value="24000">24 kHz (SSWB)</option>
+            <option value="32000">32 kHz (SWB)</option>
+            <option value="48000">48 kHz (FB)</option>
+          </select>
+        </label>
+        <label>帧长 (Frame Duration)
+          <select id="dtUs">
+            <option value="10000" selected>10 ms (LC3 standard)</option>
+            <option value="7500">7.5 ms (LC3 standard)</option>
+            <option value="5000">5 ms (LC3plus non-HR)</option>
+            <option value="2500">2.5 ms (LC3plus non-HR)</option>
+          </select>
+        </label>
+        <label>目标码率 (Bitrate, bps)
+          <select id="bitrate">
+            <option value="24000">24 kbps</option>
+            <option value="32000" selected>32 kbps</option>
+            <option value="48000">48 kbps</option>
+            <option value="64000">64 kbps</option>
+            <option value="96000">96 kbps</option>
+            <option value="128000">128 kbps</option>
+            <option value="160000">160 kbps</option>
+          </select>
+        </label>
+        <label>时长 (Duration, ms)
+          <input id="durMs" type="number" min="100" max="2000" step="100" value="600" />
+        </label>
+        <label>模拟丢包起始帧 (Drop start)
+          <input id="dropStart" type="number" min="0" max="400" value="15" />
+        </label>
+        <label>连续丢包帧数 (Drop count)
+          <input id="dropCount" type="number" min="0" max="40" value="3" />
+        </label>
+      </div>
+      <div class="actions">
+        <button id="btnRun" class="primary" disabled>编码并解码 (Encode → Decode)</button>
+        <button id="btnPlayOrig" disabled>播放原始 PCM</button>
+        <button id="btnPlayDec" disabled>播放 LC3 解码 PCM</button>
+        <button id="btnDlLc3" disabled>下载 .lc3</button>
+        <button id="btnDlWav" disabled>下载 .wav</button>
+      </div>
+      <div class="grid" style="margin-top: 12px;">
+        <label>上传本地 .wav 编码试听 (Encode in browser → LC3)
+          <input id="fileWav" type="file" accept=".wav,audio/wav,audio/*" disabled />
+        </label>
+        <label>上传本地 .lc3 (0xCC1C) 直接解码
+          <input id="fileLc3" type="file" accept=".lc3" disabled />
+        </label>
+      </div>
+      <p class="note">
+        所有编解码均在浏览器本地 Wasm-GC 实例内执行，不上传音频数据。需支持 WebAssembly GC 的现代浏览器（Chrome 119+ / Edge 119+ / Firefox 120+ / Safari 18.2+）。
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>2. 实测指标 / Metrics</h2>
+      <div class="metrics">
+        <div class="metric"><div class="k">Raw PCM Bytes</div><div class="v" id="mPcmBytes">-</div></div>
+        <div class="metric"><div class="k">LC3 File Bytes</div><div class="v" id="mLc3Bytes">-</div></div>
+        <div class="metric"><div class="k">Compression Ratio</div><div class="v" id="mRatio">-</div></div>
+        <div class="metric"><div class="k">Encode Time (RTF)</div><div class="v" id="mEncTime">-</div></div>
+        <div class="metric"><div class="k">Decode Time (RTF)</div><div class="v" id="mDecTime">-</div></div>
+        <div class="metric"><div class="k">SNR (vs orig. PCM)</div><div class="v" id="mSnr">-</div></div>
+        <div class="metric"><div class="k">RMS / Max Abs Diff</div><div class="v" id="mErr">-</div></div>
+        <div class="metric"><div class="k">Frames / PLC Triggered</div><div class="v" id="mPlc">-</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. 波形对比 / Waveform Comparison</h2>
+      <canvas id="waveCanvas" width="920" height="160"></canvas>
+      <div class="legend">
+        <span><span class="swatch" style="background:#64748b;"></span>Original PCM</span>
+        <span><span class="swatch" style="background:#1f5fbf;"></span>Decoded LC3 PCM</span>
+        <span><span class="swatch" style="background:rgba(217,119,6,0.45);height:10px;"></span>Simulated Packet Loss (PLC)</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let api = null;
+    let audioCtx = null;
+    let lastOrigPcm = null;
+    let lastDecPcm = null;
+    let lastSr = 16000;
+    let lastCh = 1;
+    let lastLc3Bytes = null;
+    let lastWavBytes = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function setStatus(msg, cls = "") {
+      const el = $("status");
+      el.className = "status " + cls;
+      el.innerHTML = msg;
+    }
+
+    function sat16(v) {
+      return v < -32768 ? -32768 : v > 32767 ? 32767 : v | 0;
+    }
+
+    function generateSignal(kind, srHz, durMs) {
+      const n = Math.floor((srHz * durMs) / 1000);
+      const pcm = new Int32Array(n);
+      for (let i = 0; i < n; i++) {
+        const t = i / srHz;
+        let v = 0;
+        if (kind === "chord") {
+          v = 11000 * Math.sin(2 * Math.PI * 440 * t) + 7000 * Math.sin(2 * Math.PI * 1320 * t);
+        } else if (kind === "transient") {
+          const period = Math.floor(srHz * 0.15);
+          const pos = i % period;
+          if (pos < Math.floor(srHz * 0.015)) {
+            const env = Math.exp(-pos / (srHz * 0.002));
+            v = 24000 * env * (Math.sin(2 * Math.PI * 2400 * t) + 0.5 * Math.cos(2 * Math.PI * 5200 * t));
+          } else {
+            v = 300 * Math.sin(2 * Math.PI * 300 * t);
+          }
+        } else {
+          const freq = 240 + 1600 * (t / (durMs / 1000));
+          v = 10000 * Math.sin(2 * Math.PI * freq * t) +
+              5000 * Math.sin(2 * Math.PI * 720 * t) +
+              2500 * Math.cos(2 * Math.PI * 2100 * t);
+        }
+        pcm[i] = sat16(Math.round(v));
+      }
+      return pcm;
+    }
+
+    function computeMetrics(ref, dec) {
+      const n = Math.min(ref.length, dec.length);
+      if (n === 0) return { snr: NaN, rms: NaN, maxD: 0 };
+      let sigE = 0, errE = 0, maxD = 0;
+      for (let i = 0; i < n; i++) {
+        const r = ref[i];
+        const d = r - dec[i];
+        sigE += r * r;
+        errE += d * d;
+        const ad = Math.abs(d);
+        if (ad > maxD) maxD = ad;
+      }
+      const rms = Math.sqrt(errE / n);
+      const snr = errE === 0 ? Infinity : 10 * Math.log10(sigE / errE);
+      return { snr, rms, maxD };
+    }
+
+    function drawWave(orig, dec, srHz, dtUs, dropStart, dropCount) {
+      const canvas = $("waveCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const mid = h / 2;
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.beginPath();
+      ctx.moveTo(0, mid);
+      ctx.lineTo(w, mid);
+      ctx.stroke();
+
+      const total = Math.max(orig ? orig.length : 0, dec ? dec.length : 0);
+      if (total === 0) return;
+
+      if (dropCount > 0) {
+        const frameS = (srHz * dtUs) / 1000000;
+        const x0 = ((dropStart * frameS) / total) * w;
+        const x1 = (((dropStart + dropCount) * frameS) / total) * w;
+        ctx.fillStyle = "rgba(217, 119, 6, 0.16)";
+        ctx.fillRect(x0, 0, Math.max(x1 - x0, 2), h);
+      }
+
+      const drawSeries = (arr, color, lineW) => {
+        if (!arr || arr.length === 0) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineW;
+        ctx.beginPath();
+        const step = Math.max(1, Math.floor(arr.length / w));
+        for (let x = 0; x < w; x++) {
+          const i = Math.min(arr.length - 1, Math.floor((x / w) * arr.length));
+          let ySum = arr[i];
+          if (step > 1) {
+            let best = arr[i];
+            for (let k = 1; k < step && i + k < arr.length; k++) {
+              if (Math.abs(arr[i + k]) > Math.abs(best)) best = arr[i + k];
+            }
+            ySum = best;
+          }
+          const y = mid - (ySum / 32768) * (mid - 8);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+
+      drawSeries(orig, "#64748b", 1.1);
+      drawSeries(dec, "#1f5fbf", 1.3);
+    }
+
+    function runRoundtrip(pcm, srHz, ch) {
+      const dtUs = parseInt($("dtUs").value, 10);
+      const bitrate = parseInt($("bitrate").value, 10);
+      const dropStart = parseInt($("dropStart").value, 10) || 0;
+      const dropCount = parseInt($("dropCount").value, 10) || 0;
+
+      const fsRes = api.lc3_demo_reset_pcm(srHz, dtUs, bitrate, ch);
+      if (fsRes < 0) {
+        setStatus("参数组合不受支持 (Invalid LC3 parameters).", "err");
+        return;
+      }
+      for (let i = 0; i < pcm.length; i++) api.lc3_demo_push_pcm(pcm[i]);
+
+      const t0 = performance.now();
+      const lc3Len = api.lc3_demo_encode();
+      const encMs = performance.now() - t0;
+      if (lc3Len < 0) {
+        setStatus("编码失败 (Encoding failed).", "err");
+        return;
+      }
+      const lc3Bytes = new Uint8Array(lc3Len);
+      for (let i = 0; i < lc3Len; i++) lc3Bytes[i] = api.lc3_demo_get_lc3_byte(i);
+
+      const t1 = performance.now();
+      const decLen = api.lc3_demo_decode_with_plc(dropStart, dropCount);
+      const decMs = performance.now() - t1;
+      if (decLen < 0) {
+        setStatus("解码失败 (Decoding failed).", "err");
+        return;
+      }
+      const decPcm = new Int32Array(decLen);
+      for (let i = 0; i < decLen; i++) decPcm[i] = api.lc3_demo_get_pcm(i);
+
+      const wavLen = api.lc3_demo_build_wav();
+      const wavBytes = new Uint8Array(wavLen);
+      for (let i = 0; i < wavLen; i++) wavBytes[i] = api.lc3_demo_get_wav_byte(i);
+
+      const frames = api.lc3_demo_get_frame_count();
+      const plcCnt = api.lc3_demo_get_plc_count();
+      const audioMs = (pcm.length / ch / srHz) * 1000;
+      const rawBytes = pcm.length * 2;
+      const ratio = rawBytes / lc3Len;
+      const m = computeMetrics(pcm, decPcm);
+
+      lastOrigPcm = pcm;
+      lastDecPcm = decPcm;
+      lastSr = srHz;
+      lastCh = ch;
+      lastLc3Bytes = lc3Bytes;
+      lastWavBytes = wavBytes;
+
+      $("mPcmBytes").textContent = rawBytes + " B";
+      $("mLc3Bytes").textContent = lc3Len + " B";
+      $("mRatio").textContent = ratio.toFixed(2) + "x";
+      $("mEncTime").textContent = `${encMs.toFixed(2)} ms (${(encMs / audioMs).toFixed(4)})`;
+      $("mDecTime").textContent = `${decMs.toFixed(2)} ms (${(decMs / audioMs).toFixed(4)})`;
+      $("mSnr").textContent = Number.isFinite(m.snr) ? m.snr.toFixed(2) + " dB" : "exact";
+      $("mErr").textContent = `${m.rms.toFixed(1)} / ${m.maxD}`;
+      $("mPlc").textContent = `${frames} / ${plcCnt}`;
+
+      $("btnPlayOrig").disabled = false;
+      $("btnPlayDec").disabled = false;
+      $("btnDlLc3").disabled = false;
+      $("btnDlWav").disabled = false;
+
+      drawWave(pcm, decPcm, srHz, dtUs, dropStart, dropCount);
+      setStatus(`完成：${srHz} Hz / ${dtUs / 1000} ms / ${bitrate / 1000} kbps，${frames} 帧，PLC 触发 ${plcCnt} 次。`, "ok");
+    }
+
+    function playPcm(pcm, srHz, ch) {
+      if (!pcm) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const nPerCh = Math.floor(pcm.length / ch);
+      const buf = audioCtx.createBuffer(ch, nPerCh, srHz);
+      for (let c = 0; c < ch; c++) {
+        const data = buf.getChannelData(c);
+        for (let i = 0; i < nPerCh; i++) data[i] = pcm[i * ch + c] / 32768;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      src.start();
+    }
+
+    function downloadBytes(bytes, name, mime) {
+      const blob = new Blob([bytes], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function init() {
+      try {
+        const resp = await fetch("./wasm_demo.wasm");
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const bytes = await resp.arrayBuffer();
+        const mod = await WebAssembly.compile(bytes);
+        const inst = await WebAssembly.instantiate(mod, {});
+        api = inst.exports;
+        setStatus("已加载 <code>wasm_demo.wasm</code>（" + bytes.byteLength + " 字节，0 host imports）。可点击按钮开始测试。", "ok");
+        $("btnRun").disabled = false;
+        $("fileWav").disabled = false;
+        $("fileLc3").disabled = false;
+        // Run initial sample automatically so metrics and waveform appear immediately
+        const srHz = parseInt($("srHz").value, 10);
+        const durMs = parseInt($("durMs").value, 10);
+        runRoundtrip(generateSignal($("signalKind").value, srHz, durMs), srHz, 1);
+      } catch (e) {
+        setStatus("Wasm-GC 加载失败: " + e.message + "（请确认使用 HTTP 服务访问且浏览器支持 WebAssembly GC）", "err");
+      }
+    }
+
+    $("btnRun").addEventListener("click", () => {
+      const srHz = parseInt($("srHz").value, 10);
+      const durMs = Math.max(100, Math.min(2000, parseInt($("durMs").value, 10) || 600));
+      runRoundtrip(generateSignal($("signalKind").value, srHz, durMs), srHz, 1);
+    });
+    $("btnPlayOrig").addEventListener("click", () => playPcm(lastOrigPcm, lastSr, lastCh));
+    $("btnPlayDec").addEventListener("click", () => playPcm(lastDecPcm, lastSr, lastCh));
+    $("btnDlLc3").addEventListener("click", () => lastLc3Bytes && downloadBytes(lastLc3Bytes, "output.lc3", "application/octet-stream"));
+    $("btnDlWav").addEventListener("click", () => lastWavBytes && downloadBytes(lastWavBytes, "decoded.wav", "audio/wav"));
+
+    $("fileWav").addEventListener("change", async (ev) => {
+      const file = ev.target.files[0];
+      if (!file || !api) return;
+      try {
+        const arr = await file.arrayBuffer();
+        const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await tmpCtx.decodeAudioData(arr);
+        const targetSr = parseInt($("srHz").value, 10);
+        const ch = Math.min(2, decoded.numberOfChannels);
+        const offline = new OfflineAudioContext(ch, Math.ceil(decoded.duration * targetSr), targetSr);
+        const src = offline.createBufferSource();
+        src.buffer = decoded;
+        src.connect(offline.destination);
+        src.start();
+        const rendered = await offline.startRendering();
+        const n = Math.min(rendered.length, targetSr * 5);
+        const pcm = new Int32Array(n * ch);
+        for (let c = 0; c < ch; c++) {
+          const cd = rendered.getChannelData(c);
+          for (let i = 0; i < n; i++) pcm[i * ch + c] = sat16(Math.round(cd[i] * 32768));
+        }
+        await tmpCtx.close();
+        runRoundtrip(pcm, targetSr, ch);
+      } catch (e) {
+        setStatus("音频文件解析失败: " + e.message, "err");
+      }
+    });
+
+    $("fileLc3").addEventListener("change", async (ev) => {
+      const file = ev.target.files[0];
+      if (!file || !api) return;
+      try {
+        const u8 = new Uint8Array(await file.arrayBuffer());
+        const dropStart = parseInt($("dropStart").value, 10) || 0;
+        const dropCount = parseInt($("dropCount").value, 10) || 0;
+        api.lc3_demo_reset_lc3();
+        for (let i = 0; i < u8.length; i++) api.lc3_demo_push_lc3_byte(u8[i]);
+        const t0 = performance.now();
+        const decLen = api.lc3_demo_decode_with_plc(dropStart, dropCount);
+        const decMs = performance.now() - t0;
+        if (decLen < 0) throw new Error("无效或不支持的 .lc3 文件 (expected 0xCC1C non-HR)");
+        const decPcm = new Int32Array(decLen);
+        for (let i = 0; i < decLen; i++) decPcm[i] = api.lc3_demo_get_pcm(i);
+        const wavLen = api.lc3_demo_build_wav();
+        const wavBytes = new Uint8Array(wavLen);
+        for (let i = 0; i < wavLen; i++) wavBytes[i] = api.lc3_demo_get_wav_byte(i);
+        const srHz = api.lc3_demo_get_header_sr();
+        const ch = api.lc3_demo_get_header_ch();
+        const dtUs = api.lc3_demo_get_header_dt_us();
+        const br = api.lc3_demo_get_header_bitrate();
+        const frames = api.lc3_demo_get_frame_count();
+        const plcCnt = api.lc3_demo_get_plc_count();
+        const audioMs = (decLen / ch / srHz) * 1000;
+        lastOrigPcm = null;
+        lastDecPcm = decPcm;
+        lastSr = srHz;
+        lastCh = ch;
+        lastLc3Bytes = u8;
+        lastWavBytes = wavBytes;
+        $("mPcmBytes").textContent = (decLen * 2) + " B";
+        $("mLc3Bytes").textContent = u8.length + " B";
+        $("mRatio").textContent = ((decLen * 2) / u8.length).toFixed(2) + "x";
+        $("mEncTime").textContent = "N/A (uploaded)";
+        $("mDecTime").textContent = `${decMs.toFixed(2)} ms (${(decMs / audioMs).toFixed(4)})`;
+        $("mSnr").textContent = "N/A";
+        $("mErr").textContent = "N/A";
+        $("mPlc").textContent = `${frames} / ${plcCnt}`;
+        $("btnPlayOrig").disabled = true;
+        $("btnPlayDec").disabled = false;
+        $("btnDlLc3").disabled = false;
+        $("btnDlWav").disabled = false;
+        drawWave(null, decPcm, srHz, dtUs, dropStart, dropCount);
+        setStatus(`已解码上传的 .lc3：${srHz} Hz / ${dtUs / 1000} ms / ${br / 1000} kbps / ${ch} ch，${frames} 帧，PLC ${plcCnt} 次。`, "ok");
+      } catch (e) {
+        setStatus(".lc3 解码失败: " + e.message, "err");
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
