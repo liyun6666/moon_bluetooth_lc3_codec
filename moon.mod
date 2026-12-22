@@ -1,6 +1,6 @@
 name = "liyun6666/moon_bluetooth_lc3_codec"
 
-version = "0.1.1"
+version = "0.2.0"
 
 readme = "README.mbt.md"
 
@@ -10,4 +10,4 @@ license = "Apache-2.0"
 
 keywords = [ "audio", "codec", "lc3", "bluetooth", "le-audio", "dsp", "mdct" ]
 
-description = "Pure MoonBit Bluetooth LE Audio LC3 (Low Complexity Communication Codec) decoder, PLC, and bitstream container toolkit."
+description = "Pure MoonBit Bluetooth LE Audio LC3 codec (full encoder, decoder, PLC, .lc3/.wav containers, and Wasm-GC playground)."

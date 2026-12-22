@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
 
@@ -36,5 +37,13 @@ jobs:
       - name: Run test suite (native)
         run: moon test --target native
 
-      - name: Run demo executable
+      - name: Run end-to-end codec demo
         run: moon run cmd/main
+
+      - name: Run benchmark suite (release)
+        run: moon run cmd/bench --release
+
+      - name: Build Wasm-GC and JS playground artifacts
+        run: |
+          moon build cmd/wasm_demo --target wasm-gc --release
+          moon build cmd/wasm_demo --target js --release
