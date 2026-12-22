@@ -1,0 +1,345 @@
+// Copyright 2026 liyun6666
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+///|
+/// Scalar-exported Wasm-GC / JS bridge for the browser LC3 audio playground
+/// and reproducible encode/decode RTF benchmarking.
+
+///|
+priv struct DemoState {
+  mut sr_hz : Int32
+  mut dt_us : Int32
+  mut bitrate : Int32
+  mut channels : Int32
+  in_pcm : Array[Int32]
+  in_lc3 : Array[Byte]
+  mut out_lc3 : Bytes
+  mut out_pcm : FixedArray[Int32]
+  mut out_wav : Bytes
+  mut out_sr : Int32
+  mut out_ch : Int32
+  mut out_bitrate : Int32
+  mut out_dt_us : Int32
+  mut out_frames : Int32
+  mut out_plc : Int32
+}
+
+///|
+let state : DemoState = {
+  sr_hz: 16000,
+  dt_us: 10000,
+  bitrate: 32000,
+  channels: 1,
+  in_pcm: [],
+  in_lc3: [],
+  out_lc3: Bytes::make(0, b'\x00'),
+  out_pcm: FixedArray::make(0, 0),
+  out_wav: Bytes::make(0, b'\x00'),
+  out_sr: 0,
+  out_ch: 0,
+  out_bitrate: 0,
+  out_dt_us: 0,
+  out_frames: 0,
+  out_plc: 0,
+}
+
+///|
+pub fn lc3_demo_reset_pcm(
+  sr_hz : Int32,
+  dt_us : Int32,
+  bitrate : Int32,
+  channels : Int32,
+) -> Int32 {
+  state.sr_hz = sr_hz
+  state.dt_us = dt_us
+  state.bitrate = bitrate
+  state.channels = channels
+  state.in_pcm.clear()
+  try {
+    let dt = @lc3.FrameDuration::from_us(dt_us)
+    let sr = @lc3.SampleRate::from_hz(sr_hz)
+    @lc3.frame_samples(dt, sr)
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+pub fn lc3_demo_push_pcm(sample : Int32) -> Unit {
+  state.in_pcm.push(@lc3.sat16(sample))
+}
+
+///|
+pub fn lc3_demo_encode() -> Int32 {
+  try {
+    let dt = @lc3.FrameDuration::from_us(state.dt_us)
+    let sr = @lc3.SampleRate::from_hz(state.sr_hz)
+    let pcm = FixedArray::from_array(state.in_pcm)
+    let file = @lc3.Lc3File::from_pcm_s16(
+      dt,
+      sr,
+      state.bitrate,
+      state.channels,
+      pcm,
+    )
+    let raw = file.to_bytes()
+    state.out_lc3 = raw
+    state.in_lc3.clear()
+    for i = 0; i < raw.length(); i = i + 1 {
+      state.in_lc3.push(raw[i])
+    }
+    state.out_sr = file.header.sample_rate.to_hz()
+    state.out_ch = file.header.channels
+    state.out_bitrate = file.header.bitrate
+    state.out_dt_us = file.header.frame_duration.to_us()
+    state.out_frames = file.frames.length()
+    raw.length()
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+pub fn lc3_demo_get_lc3_byte(i : Int32) -> Int32 {
+  if i < 0 || i >= state.out_lc3.length() {
+    -1
+  } else {
+    state.out_lc3[i].to_int()
+  }
+}
+
+///|
+pub fn lc3_demo_reset_lc3() -> Unit {
+  state.in_lc3.clear()
+}
+
+///|
+pub fn lc3_demo_push_lc3_byte(b : Int32) -> Unit {
+  state.in_lc3.push((b & 0xFF).to_byte())
+}
+
+///|
+pub fn lc3_demo_decode_with_plc(
+  drop_start : Int32,
+  drop_count : Int32,
+) -> Int32 {
+  try {
+    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
+    let lc3 = @lc3.Lc3File::parse(raw)
+    let hdr = lc3.header
+    state.out_sr = hdr.sample_rate.to_hz()
+    state.out_ch = hdr.channels
+    state.out_bitrate = hdr.bitrate
+    state.out_dt_us = hdr.frame_duration.to_us()
+    state.out_frames = lc3.frames.length()
+    let ch = hdr.channels
+    let decs : Array[@lc3.Decoder] = []
+    for _c = 0; _c < ch; _c = _c + 1 {
+      decs.push(@lc3.Decoder::new(hdr.frame_duration, hdr.sample_rate))
+    }
+    let frame_s = decs[0].frame_samples()
+    let delay_s = decs[0].delay_samples()
+    let pcm_samples = hdr.total_samples
+    let encode_samples = pcm_samples + delay_s
+    let out : FixedArray[Int32] = FixedArray::make(pcm_samples * ch, 0)
+    let frame_pcm : FixedArray[Int32] = FixedArray::make(frame_s * ch, 0)
+    let mut written = 0
+    let mut plc_cnt = 0
+    let mut f = 0
+    while f * frame_s < encode_samples {
+      let dropped = drop_count > 0 &&
+        f >= drop_start &&
+        f < drop_start + drop_count
+      if f < lc3.frames.length() && lc3.frames[f].length() > 0 && !dropped {
+        let block = lc3.frames[f]
+        let blen = block.length()
+        let mut off = 0
+        for c = 0; c < ch; c = c + 1 {
+          let fb = blen / ch + (if c < blen % ch { 1 } else { 0 })
+          let st = decs[c].decode_s16_slice(
+            block,
+            off,
+            fb,
+            frame_pcm,
+            out_offset=c,
+            stride=ch,
+          )
+          if st == PlcConcealed {
+            plc_cnt += 1
+          }
+          off += fb
+        }
+      } else {
+        for c = 0; c < ch; c = c + 1 {
+          let _ = decs[c].decode_plc_s16(frame_pcm, offset=c, stride=ch)
+          plc_cnt += 1
+        }
+      }
+      let pcm_off = if f > 0 { 0 } else { encode_samples - pcm_samples }
+      let avail = frame_s - pcm_off
+      let remain = encode_samples - f * frame_s - pcm_off
+      let nwrite = if avail < remain { avail } else { remain }
+      for s = 0; s < nwrite; s = s + 1 {
+        let sb = (pcm_off + s) * ch
+        let db = (written + s) * ch
+        for c = 0; c < ch; c = c + 1 {
+          out[db + c] = frame_pcm[sb + c]
+        }
+      }
+      written += nwrite
+      f += 1
+    }
+    state.out_pcm = out
+    state.out_plc = plc_cnt
+    out.length()
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+pub fn lc3_demo_get_pcm(i : Int32) -> Int32 {
+  if i < 0 || i >= state.out_pcm.length() {
+    0
+  } else {
+    state.out_pcm[i]
+  }
+}
+
+///|
+pub fn lc3_demo_get_plc_count() -> Int32 {
+  state.out_plc
+}
+
+///|
+pub fn lc3_demo_get_frame_count() -> Int32 {
+  state.out_frames
+}
+
+///|
+pub fn lc3_demo_get_header_sr() -> Int32 {
+  state.out_sr
+}
+
+///|
+pub fn lc3_demo_get_header_ch() -> Int32 {
+  state.out_ch
+}
+
+///|
+pub fn lc3_demo_get_header_bitrate() -> Int32 {
+  state.out_bitrate
+}
+
+///|
+pub fn lc3_demo_get_header_dt_us() -> Int32 {
+  state.out_dt_us
+}
+
+///|
+pub fn lc3_demo_build_wav() -> Int32 {
+  if state.out_sr <= 0 || state.out_ch <= 0 {
+    return -1
+  }
+  let wav = @lc3.encode_wav_s16(state.out_pcm, state.out_sr, state.out_ch)
+  state.out_wav = wav
+  wav.length()
+}
+
+///|
+pub fn lc3_demo_get_wav_byte(i : Int32) -> Int32 {
+  if i < 0 || i >= state.out_wav.length() {
+    -1
+  } else {
+    state.out_wav[i].to_int()
+  }
+}
+
+///|
+fn bench_pcm(n_samples : Int32, sr_hz : Int32) -> FixedArray[Int32] {
+  let pi = 3.14159265358979323846
+  let pcm : FixedArray[Int32] = FixedArray::make(n_samples, 0)
+  let sr_f = sr_hz.to_double()
+  for i = 0; i < n_samples; i = i + 1 {
+    let t = i.to_double() / sr_f
+    let v = 11000.0 * @math.sin(2.0 * pi * (320.0 + 1200.0 * t) * t) +
+      5000.0 * @math.sin(2.0 * pi * 940.0 * t) +
+      2500.0 * @math.cos(2.0 * pi * 2600.0 * t)
+    pcm[i] = @lc3.sat16(v.to_int())
+  }
+  pcm
+}
+
+///|
+let last_bench_frame : Ref[Bytes] = Ref(Bytes::make(0, b'\x00'))
+
+///|
+pub fn lc3_demo_bench_enc(
+  sr_hz : Int32,
+  dt_us : Int32,
+  bitrate : Int32,
+  ch : Int32,
+  nframes : Int32,
+) -> Int32 {
+  try {
+    let dt = @lc3.FrameDuration::from_us(dt_us)
+    let sr = @lc3.SampleRate::from_hz(sr_hz)
+    let ns = @lc3.frame_samples(dt, sr)
+    let block_bytes = @lc3.frame_block_bytes(dt, ch, bitrate)
+    let pcm = bench_pcm(ns * ch, sr_hz)
+    let enc = @lc3.MultiChannelEncoder::new(dt, sr, ch)
+    let mut sum = 0
+    for _f = 0; _f < nframes; _f = _f + 1 {
+      let b = enc.encode_block_s16(pcm, block_bytes)
+      last_bench_frame.val = b
+      sum += b[0].to_int()
+    }
+    sum
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+pub fn lc3_demo_bench_dec(
+  sr_hz : Int32,
+  dt_us : Int32,
+  bitrate : Int32,
+  ch : Int32,
+  nframes : Int32,
+) -> Int32 {
+  try {
+    let dt = @lc3.FrameDuration::from_us(dt_us)
+    let sr = @lc3.SampleRate::from_hz(sr_hz)
+    let ns = @lc3.frame_samples(dt, sr)
+    let block_bytes = @lc3.frame_block_bytes(dt, ch, bitrate)
+    let pcm = bench_pcm(ns * ch, sr_hz)
+    let enc = @lc3.MultiChannelEncoder::new(dt, sr, ch)
+    let frame = if last_bench_frame.val.length() == block_bytes {
+      last_bench_frame.val
+    } else {
+      enc.encode_block_s16(pcm, block_bytes)
+    }
+    let dec = @lc3.MultiChannelDecoder::new(dt, sr, ch)
+    let out : FixedArray[Int32] = FixedArray::make(ns * ch, 0)
+    let mut sum = 0
+    for _f = 0; _f < nframes; _f = _f + 1 {
+      let plc = dec.decode_block_s16(frame, out)
+      sum += plc + out[0]
+    }
+    sum
+  } catch {
+    _ => -1
+  }
+}

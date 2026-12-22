@@ -1,0 +1,47 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "liyun6666/moon_bluetooth_lc3_codec/cmd/wasm_demo"
+
+// Values
+pub fn lc3_demo_bench_dec(Int32, Int32, Int32, Int32, Int32) -> Int32
+
+pub fn lc3_demo_bench_enc(Int32, Int32, Int32, Int32, Int32) -> Int32
+
+pub fn lc3_demo_build_wav() -> Int32
+
+pub fn lc3_demo_decode_with_plc(Int32, Int32) -> Int32
+
+pub fn lc3_demo_encode() -> Int32
+
+pub fn lc3_demo_get_frame_count() -> Int32
+
+pub fn lc3_demo_get_header_bitrate() -> Int32
+
+pub fn lc3_demo_get_header_ch() -> Int32
+
+pub fn lc3_demo_get_header_dt_us() -> Int32
+
+pub fn lc3_demo_get_header_sr() -> Int32
+
+pub fn lc3_demo_get_lc3_byte(Int32) -> Int32
+
+pub fn lc3_demo_get_pcm(Int32) -> Int32
+
+pub fn lc3_demo_get_plc_count() -> Int32
+
+pub fn lc3_demo_get_wav_byte(Int32) -> Int32
+
+pub fn lc3_demo_push_lc3_byte(Int32) -> Unit
+
+pub fn lc3_demo_push_pcm(Int32) -> Unit
+
+pub fn lc3_demo_reset_lc3() -> Unit
+
+pub fn lc3_demo_reset_pcm(Int32, Int32, Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
