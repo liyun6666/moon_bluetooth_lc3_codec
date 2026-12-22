@@ -55,6 +55,7 @@ let state : DemoState = {
 }
 
 ///|
+#export_name("lc3_demo_reset_pcm")
 pub fn lc3_demo_reset_pcm(
   sr_hz : Int32,
   dt_us : Int32,
@@ -76,11 +77,13 @@ pub fn lc3_demo_reset_pcm(
 }
 
 ///|
+#export_name("lc3_demo_push_pcm")
 pub fn lc3_demo_push_pcm(sample : Int32) -> Unit {
   state.in_pcm.push(@lc3.sat16(sample))
 }
 
 ///|
+#export_name("lc3_demo_encode")
 pub fn lc3_demo_encode() -> Int32 {
   try {
     let dt = @lc3.FrameDuration::from_us(state.dt_us)
@@ -111,6 +114,7 @@ pub fn lc3_demo_encode() -> Int32 {
 }
 
 ///|
+#export_name("lc3_demo_get_lc3_byte")
 pub fn lc3_demo_get_lc3_byte(i : Int32) -> Int32 {
   if i < 0 || i >= state.out_lc3.length() {
     -1
@@ -120,16 +124,19 @@ pub fn lc3_demo_get_lc3_byte(i : Int32) -> Int32 {
 }
 
 ///|
+#export_name("lc3_demo_reset_lc3")
 pub fn lc3_demo_reset_lc3() -> Unit {
   state.in_lc3.clear()
 }
 
 ///|
+#export_name("lc3_demo_push_lc3_byte")
 pub fn lc3_demo_push_lc3_byte(b : Int32) -> Unit {
   state.in_lc3.push((b & 0xFF).to_byte())
 }
 
 ///|
+#export_name("lc3_demo_decode_with_plc")
 pub fn lc3_demo_decode_with_plc(
   drop_start : Int32,
   drop_count : Int32,
@@ -209,6 +216,7 @@ pub fn lc3_demo_decode_with_plc(
 }
 
 ///|
+#export_name("lc3_demo_get_pcm")
 pub fn lc3_demo_get_pcm(i : Int32) -> Int32 {
   if i < 0 || i >= state.out_pcm.length() {
     0
@@ -218,36 +226,43 @@ pub fn lc3_demo_get_pcm(i : Int32) -> Int32 {
 }
 
 ///|
+#export_name("lc3_demo_get_plc_count")
 pub fn lc3_demo_get_plc_count() -> Int32 {
   state.out_plc
 }
 
 ///|
+#export_name("lc3_demo_get_frame_count")
 pub fn lc3_demo_get_frame_count() -> Int32 {
   state.out_frames
 }
 
 ///|
+#export_name("lc3_demo_get_header_sr")
 pub fn lc3_demo_get_header_sr() -> Int32 {
   state.out_sr
 }
 
 ///|
+#export_name("lc3_demo_get_header_ch")
 pub fn lc3_demo_get_header_ch() -> Int32 {
   state.out_ch
 }
 
 ///|
+#export_name("lc3_demo_get_header_bitrate")
 pub fn lc3_demo_get_header_bitrate() -> Int32 {
   state.out_bitrate
 }
 
 ///|
+#export_name("lc3_demo_get_header_dt_us")
 pub fn lc3_demo_get_header_dt_us() -> Int32 {
   state.out_dt_us
 }
 
 ///|
+#export_name("lc3_demo_build_wav")
 pub fn lc3_demo_build_wav() -> Int32 {
   if state.out_sr <= 0 || state.out_ch <= 0 {
     return -1
@@ -258,6 +273,7 @@ pub fn lc3_demo_build_wav() -> Int32 {
 }
 
 ///|
+#export_name("lc3_demo_get_wav_byte")
 pub fn lc3_demo_get_wav_byte(i : Int32) -> Int32 {
   if i < 0 || i >= state.out_wav.length() {
     -1
@@ -285,6 +301,7 @@ fn bench_pcm(n_samples : Int32, sr_hz : Int32) -> FixedArray[Int32] {
 let last_bench_frame : Ref[Bytes] = Ref(Bytes::make(0, b'\x00'))
 
 ///|
+#export_name("lc3_demo_bench_enc")
 pub fn lc3_demo_bench_enc(
   sr_hz : Int32,
   dt_us : Int32,
@@ -312,6 +329,7 @@ pub fn lc3_demo_bench_enc(
 }
 
 ///|
+#export_name("lc3_demo_bench_dec")
 pub fn lc3_demo_bench_dec(
   sr_hz : Int32,
   dt_us : Int32,

@@ -2,6 +2,12 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.2.1` - 2026-12-22
+
+### Fixed
+- Migrated `cmd/wasm_demo/moon.pkg` and `cmd/wasm_demo/main.mbt` from deprecated `link.wasm-gc.exports` / `link.js.exports` (without `pkgtype`) to `pkgtype(kind: "foreign_library")` and `#export_name` attributes, fixing `Error: [0027]` under `moon 0.1.20261207+` with `--deny-warn`.
+- Rebuilt `docs/wasm_demo.wasm` (289,902 bytes, 18 exports, 0 imports) from the updated manifest. No library API or codec behavior changes from `0.2.0`.
+
 ## `0.2.0` - 2026-12-22
 
 ### Added
