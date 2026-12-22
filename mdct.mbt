@@ -382,6 +382,181 @@ fn imdct_window(
 }
 
 ///|
+fn mdct_fwd_window(
+  dt : FrameDuration,
+  sr : SampleRate,
+  x : FixedArray[Double],
+  x_off : Int32,
+  d : FixedArray[Double],
+  d_off : Int32,
+  y : FixedArray[Double],
+) -> Unit {
+  let table_idx = dt.index() * 5 + sr.index()
+  let win_base = mdct_win_offsets[table_idx]
+  let ns = frame_samples(dt, sr)
+  let nd = mdct_delay_samples(dt, sr)
+  let mut w0 = win_base
+  let mut w1 = win_base + ns
+  let mut w2 = w1
+  let mut w3 = w2 + nd
+  let mut x0 = x_off + ns - nd
+  let mut x1 = x0
+  let mut y0 = ns >> 1
+  let mut y1 = y0
+  let mut d0 = d_off
+  let mut d1 = d_off + nd
+  while x1 > x_off {
+    y0 -= 1
+    x1 -= 1
+    w1 -= 1
+    y[y0] = d[d0] * mdct_win_data[w0] - x[x1] * mdct_win_data[w1]
+    w0 += 1
+    let xv = x[x0]
+    x0 += 1
+    d[d0] = xv
+    d0 += 1
+    y[y1] = xv * mdct_win_data[w2]
+    y1 += 1
+    w2 += 1
+  }
+  let mut x1_r = x_off + ns
+  while x0 < x1_r {
+    y0 -= 1
+    d1 -= 1
+    w1 -= 1
+    let d1_old = d[d1]
+    y[y0] = d[d0] * mdct_win_data[w0] - d1_old * mdct_win_data[w1]
+    w0 += 1
+    let xv0 = x[x0]
+    x0 += 1
+    d[d0] = xv0
+    d0 += 1
+    x1_r -= 1
+    let xv1 = x[x1_r]
+    d[d1] = xv1
+    w3 -= 1
+    y[y1] = xv0 * mdct_win_data[w2] + xv1 * mdct_win_data[w3]
+    y1 += 1
+    w2 += 1
+  }
+}
+
+///|
+fn mdct_pre_fft(
+  rot_idx : Int32,
+  x : FixedArray[Double],
+  y_re : FixedArray[Double],
+  y_im : FixedArray[Double],
+) -> Unit {
+  let n4 = mdct_rot_n4[rot_idx]
+  let w_base = mdct_rot_offsets[rot_idx]
+  let mut x0 = 0
+  let mut x1 = 2 * n4
+  let mut w0 = w_base
+  let mut w1 = w_base + n4
+  let mut y0 = 0
+  let mut y1 = n4
+  while x0 < x1 {
+    x1 -= 1
+    let xr1 = x[x1]
+    let xr0 = x[x0]
+    x0 += 1
+    let uw_re = mdct_rot_re[w0]
+    let uw_im = mdct_rot_im[w0]
+    w0 += 1
+    y_re[y0] = -xr1 * uw_re + xr0 * uw_im
+    y_im[y0] = xr0 * uw_re + xr1 * uw_im
+    y0 += 1
+    x1 -= 1
+    let vr1 = x[x1]
+    let vr0 = x[x0]
+    x0 += 1
+    w1 -= 1
+    let vw_re = mdct_rot_re[w1]
+    let vw_im = mdct_rot_im[w1]
+    y1 -= 1
+    y_re[y1] = -vr1 * vw_im + vr0 * vw_re
+    y_im[y1] = -vr0 * vw_im - vr1 * vw_re
+  }
+}
+
+///|
+fn mdct_post_fft(
+  rot_idx : Int32,
+  x_re : FixedArray[Double],
+  x_im : FixedArray[Double],
+  y : FixedArray[Double],
+  y_off : Int32,
+) -> Unit {
+  let n4 = mdct_rot_n4[rot_idx]
+  let n8 = n4 >> 1
+  let w_base = mdct_rot_offsets[rot_idx]
+  let mut w0 = w_base + n8
+  let mut w1 = w0 - 1
+  let mut x0 = n8
+  let mut x1 = x0 - 1
+  let mut y0 = y_off + n4
+  let mut y1 = y0
+  while y1 > y_off {
+    let u0 = x_im[x0] * mdct_rot_im[w0] + x_re[x0] * mdct_rot_re[w0]
+    let u1 = x_re[x1] * mdct_rot_im[w1] - x_im[x1] * mdct_rot_re[w1]
+    let v0 = x_re[x0] * mdct_rot_im[w0] - x_im[x0] * mdct_rot_re[w0]
+    let v1 = x_im[x1] * mdct_rot_im[w1] + x_re[x1] * mdct_rot_re[w1]
+    y[y0] = u0
+    y0 += 1
+    y[y0] = u1
+    y0 += 1
+    y1 -= 1
+    y[y1] = v0
+    y1 -= 1
+    y[y1] = v1
+    x0 += 1
+    x1 -= 1
+    w0 += 1
+    w1 -= 1
+  }
+}
+
+///|
+/// Forward MDCT transform with analysis windowing, delay state update, and optional downsampling.
+/// `y[y_off..]` may safely alias `x[x_off..]`.
+fn mdct_forward(
+  dt : FrameDuration,
+  sr : SampleRate,
+  sr_dst : SampleRate,
+  x : FixedArray[Double],
+  x_off : Int32,
+  d : FixedArray[Double],
+  d_off : Int32,
+  y : FixedArray[Double],
+  y_off : Int32,
+) -> Unit {
+  let table_idx = dt.index() * 5 + sr.index()
+  let ns = frame_samples(dt, sr)
+  let ns_dst = frame_samples(dt, sr_dst)
+  let n_half = ns >> 1
+  let t : FixedArray[Double] = FixedArray::make(ns, 0.0)
+  let z_re : FixedArray[Double] = FixedArray::make(n_half, 0.0)
+  let z_im : FixedArray[Double] = FixedArray::make(n_half, 0.0)
+  let buf_re : FixedArray[Double] = FixedArray::make(n_half, 0.0)
+  let buf_im : FixedArray[Double] = FixedArray::make(n_half, 0.0)
+  mdct_fwd_window(dt, sr, x, x_off, d, d_off, t)
+  mdct_pre_fft(table_idx, t, z_re, z_im)
+  let in_buf = lc3_fft(n_half, z_re, z_im, buf_re, buf_im)
+  if in_buf {
+    mdct_post_fft(table_idx, buf_re, buf_im, y, y_off)
+  } else {
+    mdct_post_fft(table_idx, z_re, z_im, y, y_off)
+  }
+  if ns != ns_dst {
+    let scale = (ns_dst.to_double() / ns.to_double()).sqrt()
+    for i = 0; i < ns_dst; i = i + 1 {
+      y[y_off + i] = y[y_off + i] * scale
+    }
+  }
+}
+
+///|
 fn mdct_inverse(
   dt : FrameDuration,
   sr : SampleRate,
