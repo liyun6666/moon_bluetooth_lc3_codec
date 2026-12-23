@@ -44,10 +44,14 @@
    - `cmd/wasm_demo` & `docs/index.html` / `docs/wasm_demo.wasm`：客户端纯 Wasm-GC WebAudio 试听演示页面（已通过 Chromium 实测加载、参数切换、PLC 触发与波形渲染，0 控制台错误）；
    - 全量 **70 项测试**（含 README doctest）在 `wasm-gc`、`js`、`native` 三端 100% 通过，`moon check --deny-warn` 零警告；
    - GitHub Actions CI 覆盖 `moon fmt --check`、`moon check --deny-warn`、三端测试、`cmd/main`、`cmd/bench --release` 及 `cmd/wasm_demo` `wasm-gc`/`js` 构建；
-   - 发布 `liyun6666/moon_bluetooth_lc3_codec@0.2.0` 至 `mooncakes.io` 与 GitHub `v0.2.0` 标签。
+   - 发布 `liyun6666/moon_bluetooth_lc3_codec@0.2.0` 至 `mooncakes.io` 与 GitHub `v0.2.0` 标签（注：`v0.2.0` 标签 CI 运行 `51075444073` 在 `moon 0.1.20261207` 上因 `cmd/wasm_demo/moon.pkg` 缺少 `pkgtype` 失败，已由 `v0.2.1` 修复）。
+
+### 后续维护修订（`0.2.1` / `0.2.2`）
+- `0.2.1`：迁移 `cmd/wasm_demo` 至 `pkgtype(kind: "foreign_library")` 与 `#export_name`，修复 `moon 0.1.20261207+` `--deny-warn` 构建错误；
+- `0.2.2`：将 `ltpf_dot` 改为 IEEE-754 `Double` 精确整数累加（消除 JS 端 `BigInt` 分配，2000 帧 JS 编码提速 4.18x），补充同机 C `google/liblc3`（`gcc -O2` / `-O3`）对照基准至 `BENCHMARK.md`，升级 CI `actions/checkout` 至 `v7`（Node 24），启用 GitHub Pages 在线演示（<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>）。
 
 ### 明确非目标（边界说明）
 - 不实现蓝牙主机协议栈（BLE ISO / HCI / GAP / BAP 传输层），专注纯音频编解码与 `.lc3`/`.wav` 容器层；
-- 不依赖任何外部 C 库或系统音频驱动（`liblc3` 仅作为离线差分对照测试基线）；
+- 不依赖任何外部 C 库或系统音频驱动（`liblc3` 仅作为离线差分对照与同机基准测试基线）；
 - 不包含 LC3plus HR 高分辨率模式（96 kHz / 48 kHz HR）；
-- 当前基准报告未与 SIMD 优化的 C `liblc3` 进行直接耗时对比。
+- 当前 C `liblc3` 对照为便携标量构建（`gcc -O2`/`-O3`，未启用 `-march=native` 或 ARM NEON/MVE）。

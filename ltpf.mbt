@@ -240,17 +240,21 @@ fn ltpf_resample_6k4(
 }
 
 ///|
+/// Accumulate dot product in IEEE-754 `Double` instead of `Int64`.
+/// For Q15/Q14 `int16` LTPF buffers and `n <= 128`, `|sum| <= 2^41 << 2^53`,
+/// so every multiply-add and `(v + 32) / 64` floor shift is bit-exact while
+/// avoiding per-sample `BigInt` boxing on the JS backend.
 fn ltpf_dot(
   x : FixedArray[Int32],
   a_off : Int32,
   b_off : Int32,
   n : Int32,
 ) -> Double {
-  let mut v = 0L
+  let mut v = 0.0
   for i = 0; i < n; i = i + 1 {
-    v += x[a_off + i].to_int64() * x[b_off + i].to_int64()
+    v += x[a_off + i].to_double() * x[b_off + i].to_double()
   }
-  ((v + 32L) >> 6).to_int().to_double()
+  ((v + 32.0) / 64.0).floor()
 }
 
 ///|

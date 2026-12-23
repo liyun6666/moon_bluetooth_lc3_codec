@@ -2,6 +2,14 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.2.2` - 2026-12-23
+
+### Changed
+- **Performance (`ltpf.mbt`)**: Replaced `Int64` accumulation in `ltpf_dot` with exact IEEE-754 `Double` integer accumulation (`|sum| <= 2^41 << 2^53` for Q15/Q14 `int16` LTPF buffers and `n <= 128`), eliminating per-sample `BigInt` allocations on the JS backend (`sr16k_10m_32k_mono` 2000-frame JS encode: `3375.42 ms` -> `806.83 ms`, **4.18x** speedup; `js / wasm-gc` encode ratio lowered from 8.9x–16.2x to 2.33x–4.09x). `ltpf_filter_hp50` remains `Int64`.
+- **Benchmarks (`BENCHMARK.md`)**: Added same-session C `google/liblc3` (`gcc -O2` / `-O3`, 7-run median) vs `wasm-gc` / `js` (5-run median) comparison and V8 `--cpu-prof` analysis.
+- **CI (`.github/workflows/ci.yml`)**: Upgraded `actions/checkout` from `v4` (Node 20 deprecation notice) to `v7` (Node 24 runtime).
+- **Live Demo & Docs**: Enabled GitHub Pages at <https://liyun6666.github.io/moon_bluetooth_lc3_codec/> serving `/docs` and rebuilt `docs/wasm_demo.wasm` (289,923 bytes, 18 exports, 0 imports).
+
 ## `0.2.1` - 2026-12-22
 
 ### Fixed
@@ -9,6 +17,8 @@ All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in th
 - Rebuilt `docs/wasm_demo.wasm` (289,902 bytes, 18 exports, 0 imports) from the updated manifest. No library API or codec behavior changes from `0.2.0`.
 
 ## `0.2.0` - 2026-12-22
+
+> Note: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); superseded by `v0.2.1` / `v0.2.2`.
 
 ### Added
 - **Full Pure-MoonBit LC3 Encoder** (zero C/FFI runtime dependencies):

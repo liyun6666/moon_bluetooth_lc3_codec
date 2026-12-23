@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `js`, and `native` targets.
 
-## Features (`0.2.0`)
+## Features (`0.2.2`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -86,16 +86,23 @@ moon test --target native
 - **Decoder differential suite (`differential_test.mbt`)**: 11 streams encoded by `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 11 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
 - **Encoder interoperability suite (`interop_test.mbt`)**: 13 scenarios cross-validated against `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, LSB mode, stereo, 48->16 kHz downsampling, transient bursts, silence, voiced LTPF). All 13 decode with `0` errors; 11/13 are **100.0% byte-for-byte identical** to `elc3`, and the remaining 2 (`sr48k_7m5_128k_mono`, `sr48k_10m_160k_stereo`) match 97.67% and >99% of bytes respectively with SNR within 0.01 dB of `liblc3`.
 
-### Performance Summary (`0.2.0`, Node v22.20.0)
+### Performance Summary (`0.2.2`, Node v22.20.0, i7-13650HX)
 
-See [BENCHMARK.md](BENCHMARK.md) for full methodology and raw tables:
+See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimization details, and same-session C `google/liblc3` comparison (5-run median for `wasm-gc`/`js`, 7-run median for C `-O2`):
 
-- **`wasm-gc` (289,902 bytes, 0 host imports)**: encode `41.8x-175.8x RT` (`RTF 0.0057-0.0239`), decode `131.3x-536.1x RT` (`RTF 0.0019-0.0076`).
-- **End-to-end `cmd/bench` (11.5 s audio, enc+dec)**: `wasm-gc` `173.15 ms` (`_start`), `native` release `234.52 ms` (incl. process spawn), `js` `1972.60 ms` (incl. Node startup).
+- **C `liblc3` (`gcc -O2`, scalar)**: encode `75.2x-410.8x RT` (`RTF 0.0024-0.0133`), decode `190.1x-1587.8x RT` (`RTF 0.0006-0.0053`).
+- **`wasm-gc` (289,923 bytes, 0 host imports)**: encode `26.6x-75.4x RT` (`RTF 0.0133-0.0375`, 2.8x-7.2x vs C `-O2`), decode `76.5x-262.3x RT` (`RTF 0.0038-0.0131`, 2.4x-6.1x vs C `-O2`).
+- **`js` (481,876 bytes)**: encode `7.9x-30.9x RT` (`RTF 0.0324-0.1265`, 2.3x-4.1x slower than `wasm-gc` after `ltpf_dot` `Double` optimization — 4.18x faster than `0.2.0`), decode `29.5x-147.4x RT`.
 
 ## Browser Wasm-GC Audio Playground
 
-Open `docs/index.html` over HTTP (e.g. `python -m http.server 8765 --directory docs` or GitHub Pages) in a WebAssembly GC-capable browser (Chrome 119+ / Edge 119+ / Firefox 120+ / Safari 18.2+) to encode/decode test signals, local `.wav`, or external `.lc3` files with adjustable bitrate, frame duration, and simulated PLC packet loss.
+- **Live Demo (GitHub Pages)**: <https://liyun6666.github.io/moon_bluetooth_lc3_codec/>
+- **Local Preview**: Open `docs/index.html` over HTTP (e.g. `python -m http.server 8765 --directory docs`) in a WebAssembly GC-capable browser (Chrome 119+ / Edge 119+ / Firefox 120+ / Safari 18.2+).
+
+## Scope Boundaries & Release Notes
+
+- **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
+- **CI History Note**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.2.2`.
 
 ## References & Attribution
 

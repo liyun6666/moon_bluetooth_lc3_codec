@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `js`, and `native` targets.
 
-## Features (`0.2.0`)
+## Features (`0.2.2`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -72,19 +72,27 @@ moon test --target native
 - **Decoder differential suite (`differential_test.mbt`)**: 11 streams encoded by `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 11 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
 - **Encoder interoperability suite (`interop_test.mbt`)**: 13 scenarios cross-validated against `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, LSB mode, stereo, 48->16 kHz downsampling, transient bursts, silence, voiced LTPF). All 13 decode with `0` errors; 11/13 are **100.0% byte-for-byte identical** to `elc3`, and the remaining 2 (`sr48k_7m5_128k_mono`, `sr48k_10m_160k_stereo`) match 97.67% and >99% of bytes respectively with SNR within 0.01 dB of `liblc3`.
 
-### Performance Summary (`0.2.0`, Node v22.20.0)
+### Performance Summary (`0.2.2`, Node v22.20.0, i7-13650HX)
 
-See [BENCHMARK.md](BENCHMARK.md) for full methodology, raw tables, and backend trade-offs:
+See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimization details, and same-session C `google/liblc3` comparison (5-run median for `wasm-gc`/`js`, 7-run median for C `-O2`):
 
-| Backend | Artifact | Encode RTF (Speed) | Decode RTF (Speed) | End-to-end `cmd/bench` (11.5 s audio) |
+| Backend | Artifact | Encode RTF (Speed) | Decode RTF (Speed) | Ratio vs C `liblc3 -O2` |
 | :--- | :---: | :---: | :---: | :---: |
-| `wasm-gc` (Node v22) | 289,902 B (0 imports) | 0.0057-0.0239 (41.8x-175.8x RT) | 0.0019-0.0076 (131.3x-536.1x RT) | 173.15 ms (`_start` only) |
-| `native` (release) | 1,106,432 B | - | - | 234.52 ms (incl. spawn) |
-| `js` (Node v22) | 482,038 B | 0.0847-0.2127 (4.7x-11.8x RT) | 0.0044-0.0094 (106.2x-226.1x RT) | 1972.60 ms (incl. startup) |
+| C `liblc3` (`gcc -O2`, scalar) | - | 0.0024-0.0133 (75.2x-410.8x RT) | 0.0006-0.0053 (190.1x-1587.8x RT) | 1.0x |
+| `wasm-gc` (Node v22) | 289,923 B (0 imports) | 0.0133-0.0375 (26.6x-75.4x RT) | 0.0038-0.0131 (76.5x-262.3x RT) | 2.8x-7.2x enc / 2.4x-6.1x dec |
+| `js` (Node v22) | 481,876 B | 0.0324-0.1265 (7.9x-30.9x RT) | 0.0068-0.0339 (29.5x-147.4x RT) | 2.3x-4.1x slower than `wasm-gc` enc |
+
+Note: Switching `ltpf_dot` in `ltpf.mbt` from `Int64` to exact IEEE-754 `Double` integer accumulation sped up 2000-frame JS `sr16k_10m_32k_mono` encoding from `3375.42 ms` to `806.83 ms` (**4.18x** speedup) while keeping all 6 checksums identical across C, `wasm-gc`, and `js`.
 
 ## Browser Wasm-GC Audio Playground
 
-Serve `docs/` over HTTP (e.g. `python -m http.server 8765 --directory docs` or GitHub Pages) in a WebAssembly GC-capable browser (Chrome 119+ / Edge 119+ / Firefox 120+ / Safari 18.2+) to encode/decode test signals, local `.wav`, or external `.lc3` files with adjustable bitrate, frame duration, and simulated PLC packet loss.
+- **Live Demo (GitHub Pages)**: <https://liyun6666.github.io/moon_bluetooth_lc3_codec/>
+- **Local Preview**: Serve `docs/` over HTTP (e.g. `python -m http.server 8765 --directory docs`) in a WebAssembly GC-capable browser (Chrome 119+ / Edge 119+ / Firefox 120+ / Safari 18.2+) to encode/decode test signals, local `.wav`, or external `.lc3` files with adjustable bitrate, frame duration, and simulated PLC packet loss.
+
+## Scope Boundaries & Release Notes
+
+- **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
+- **CI History Note**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`). This was fixed in `v0.2.1` (`foreign_library` + `#export_name`) and superseded by `v0.2.2` (`actions/checkout@v7` Node 24 runtime, JS `ltpf_dot` speedup).
 
 ## Documentation
 
