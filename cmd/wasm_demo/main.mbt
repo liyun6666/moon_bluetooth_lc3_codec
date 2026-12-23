@@ -158,6 +158,11 @@ pub fn lc3_demo_decode_with_plc(
     let frame_s = decs[0].frame_samples()
     let delay_s = decs[0].delay_samples()
     let pcm_samples = hdr.total_samples
+    if pcm_samples < 0 ||
+      pcm_samples > 2147483647 - delay_s ||
+      pcm_samples.to_int64() * ch.to_int64() > 2147483647L {
+      return -1
+    }
     let encode_samples = pcm_samples + delay_s
     let out : FixedArray[Int32] = FixedArray::make(pcm_samples * ch, 0)
     let frame_pcm : FixedArray[Int32] = FixedArray::make(frame_s * ch, 0)
@@ -166,8 +171,9 @@ pub fn lc3_demo_decode_with_plc(
     let mut f = 0
     while f * frame_s < encode_samples {
       let dropped = drop_count > 0 &&
+        drop_start >= 0 &&
         f >= drop_start &&
-        f < drop_start + drop_count
+        f - drop_start < drop_count
       if f < lc3.frames.length() && lc3.frames[f].length() > 0 && !dropped {
         let block = lc3.frames[f]
         let blen = block.length()

@@ -280,10 +280,11 @@
 
     const $ = (id) => document.getElementById(id);
 
-    function setStatus(msg, cls = "") {
+    function setStatus(msg, cls = "", isHtml = false) {
       const el = $("status");
       el.className = "status " + cls;
-      el.innerHTML = msg;
+      if (isHtml) el.innerHTML = msg;
+      else el.textContent = msg;
     }
 
     function sat16(v) {
@@ -335,7 +336,7 @@
       return { snr, rms, maxD };
     }
 
-    function drawWave(orig, dec, srHz, dtUs, dropStart, dropCount) {
+    function drawWave(orig, dec, srHz, ch, dtUs, dropStart, dropCount) {
       const canvas = $("waveCanvas");
       const ctx = canvas.getContext("2d");
       const w = canvas.width, h = canvas.height;
@@ -347,7 +348,10 @@
       ctx.lineTo(w, mid);
       ctx.stroke();
 
-      const total = Math.max(orig ? orig.length : 0, dec ? dec.length : 0);
+      const stride = Math.max(1, ch | 0);
+      const origLen = orig ? Math.floor(orig.length / stride) : 0;
+      const decLen = dec ? Math.floor(dec.length / stride) : 0;
+      const total = Math.max(origLen, decLen);
       if (total === 0) return;
 
       if (dropCount > 0) {
@@ -358,19 +362,20 @@
         ctx.fillRect(x0, 0, Math.max(x1 - x0, 2), h);
       }
 
-      const drawSeries = (arr, color, lineW) => {
-        if (!arr || arr.length === 0) return;
+      const drawSeries = (arr, nSamples, color, lineW) => {
+        if (!arr || nSamples === 0) return;
         ctx.strokeStyle = color;
         ctx.lineWidth = lineW;
         ctx.beginPath();
-        const step = Math.max(1, Math.floor(arr.length / w));
+        const step = Math.max(1, Math.floor(nSamples / w));
         for (let x = 0; x < w; x++) {
-          const i = Math.min(arr.length - 1, Math.floor((x / w) * arr.length));
-          let ySum = arr[i];
+          const i = Math.min(nSamples - 1, Math.floor((x / w) * nSamples));
+          let ySum = arr[i * stride];
           if (step > 1) {
-            let best = arr[i];
-            for (let k = 1; k < step && i + k < arr.length; k++) {
-              if (Math.abs(arr[i + k]) > Math.abs(best)) best = arr[i + k];
+            let best = ySum;
+            for (let k = 1; k < step && i + k < nSamples; k++) {
+              const s = arr[(i + k) * stride];
+              if (Math.abs(s) > Math.abs(best)) best = s;
             }
             ySum = best;
           }
@@ -381,15 +386,15 @@
         ctx.stroke();
       };
 
-      drawSeries(orig, "#64748b", 1.1);
-      drawSeries(dec, "#1f5fbf", 1.3);
+      drawSeries(orig, origLen, "#64748b", 1.1);
+      drawSeries(dec, decLen, "#1f5fbf", 1.3);
     }
 
     function runRoundtrip(pcm, srHz, ch) {
       const dtUs = parseInt($("dtUs").value, 10);
       const bitrate = parseInt($("bitrate").value, 10);
-      const dropStart = parseInt($("dropStart").value, 10) || 0;
-      const dropCount = parseInt($("dropCount").value, 10) || 0;
+      const dropStart = Math.max(0, parseInt($("dropStart").value, 10) || 0);
+      const dropCount = Math.max(0, parseInt($("dropCount").value, 10) || 0);
 
       const fsRes = api.lc3_demo_reset_pcm(srHz, dtUs, bitrate, ch);
       if (fsRes < 0) {
@@ -419,6 +424,10 @@
       for (let i = 0; i < decLen; i++) decPcm[i] = api.lc3_demo_get_pcm(i);
 
       const wavLen = api.lc3_demo_build_wav();
+      if (wavLen < 0) {
+        setStatus("WAV 封装失败 (WAV build failed).", "err");
+        return;
+      }
       const wavBytes = new Uint8Array(wavLen);
       for (let i = 0; i < wavLen; i++) wavBytes[i] = api.lc3_demo_get_wav_byte(i);
 
@@ -450,7 +459,7 @@
       $("btnDlLc3").disabled = false;
       $("btnDlWav").disabled = false;
 
-      drawWave(pcm, decPcm, srHz, dtUs, dropStart, dropCount);
+      drawWave(pcm, decPcm, srHz, ch, dtUs, dropStart, dropCount);
       setStatus(`完成：${srHz} Hz / ${dtUs / 1000} ms / ${bitrate / 1000} kbps，${frames} 帧，PLC 触发 ${plcCnt} 次。`, "ok");
     }
 
@@ -487,13 +496,13 @@
         const mod = await WebAssembly.compile(bytes);
         const inst = await WebAssembly.instantiate(mod, {});
         api = inst.exports;
-        setStatus("已加载 <code>wasm_demo.wasm</code>（" + bytes.byteLength + " 字节，0 host imports）。可点击按钮开始测试。", "ok");
+        setStatus("已加载 <code>wasm_demo.wasm</code>（" + bytes.byteLength + " 字节，0 host imports）。可点击按钮开始测试。", "ok", true);
         $("btnRun").disabled = false;
         $("fileWav").disabled = false;
         $("fileLc3").disabled = false;
         // Run initial sample automatically so metrics and waveform appear immediately
         const srHz = parseInt($("srHz").value, 10);
-        const durMs = parseInt($("durMs").value, 10);
+        const durMs = Math.max(100, Math.min(2000, parseInt($("durMs").value, 10) || 600));
         runRoundtrip(generateSignal($("signalKind").value, srHz, durMs), srHz, 1);
       } catch (e) {
         setStatus("Wasm-GC 加载失败: " + e.message + "（请确认使用 HTTP 服务访问且浏览器支持 WebAssembly GC）", "err");
@@ -519,13 +528,14 @@
         const decoded = await tmpCtx.decodeAudioData(arr);
         const targetSr = parseInt($("srHz").value, 10);
         const ch = Math.min(2, decoded.numberOfChannels);
-        const offline = new OfflineAudioContext(ch, Math.ceil(decoded.duration * targetSr), targetSr);
+        const maxFrames = Math.max(1, Math.min(Math.ceil(decoded.duration * targetSr), targetSr * 5));
+        const offline = new OfflineAudioContext(ch, maxFrames, targetSr);
         const src = offline.createBufferSource();
         src.buffer = decoded;
         src.connect(offline.destination);
         src.start();
         const rendered = await offline.startRendering();
-        const n = Math.min(rendered.length, targetSr * 5);
+        const n = rendered.length;
         const pcm = new Int32Array(n * ch);
         for (let c = 0; c < ch; c++) {
           const cd = rendered.getChannelData(c);
@@ -543,8 +553,8 @@
       if (!file || !api) return;
       try {
         const u8 = new Uint8Array(await file.arrayBuffer());
-        const dropStart = parseInt($("dropStart").value, 10) || 0;
-        const dropCount = parseInt($("dropCount").value, 10) || 0;
+        const dropStart = Math.max(0, parseInt($("dropStart").value, 10) || 0);
+        const dropCount = Math.max(0, parseInt($("dropCount").value, 10) || 0);
         api.lc3_demo_reset_lc3();
         for (let i = 0; i < u8.length; i++) api.lc3_demo_push_lc3_byte(u8[i]);
         const t0 = performance.now();
@@ -554,6 +564,7 @@
         const decPcm = new Int32Array(decLen);
         for (let i = 0; i < decLen; i++) decPcm[i] = api.lc3_demo_get_pcm(i);
         const wavLen = api.lc3_demo_build_wav();
+        if (wavLen < 0) throw new Error("WAV 封装失败");
         const wavBytes = new Uint8Array(wavLen);
         for (let i = 0; i < wavLen; i++) wavBytes[i] = api.lc3_demo_get_wav_byte(i);
         const srHz = api.lc3_demo_get_header_sr();
@@ -581,7 +592,7 @@
         $("btnPlayDec").disabled = false;
         $("btnDlLc3").disabled = false;
         $("btnDlWav").disabled = false;
-        drawWave(null, decPcm, srHz, dtUs, dropStart, dropCount);
+        drawWave(null, decPcm, srHz, ch, dtUs, dropStart, dropCount);
         setStatus(`已解码上传的 .lc3：${srHz} Hz / ${dtUs / 1000} ms / ${br / 1000} kbps / ${ch} ch，${frames} 帧，PLC ${plcCnt} 次。`, "ok");
       } catch (e) {
         setStatus(".lc3 解码失败: " + e.message, "err");

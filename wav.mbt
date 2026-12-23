@@ -121,7 +121,7 @@ pub fn parse_wav_s16(data : Bytes) -> WavS16 raise Lc3Error {
     let c3 = data[pos + 3]
     let csize = read_u32_le(data, pos + 4)
     let body = pos + 8
-    if body + csize > data.length() {
+    if csize < 0 || body > data.length() || csize > data.length() - body {
       break
     }
     if c0 == b'f' && c1 == b'm' && c2 == b't' && c3 == b' ' && csize >= 16 {
@@ -136,8 +136,15 @@ pub fn parse_wav_s16(data : Bytes) -> WavS16 raise Lc3Error {
     }
     pos = body + csize + (csize & 1)
   }
-  if audio_format != 1 || bits_per_sample != 16 || data_off < 0 {
-    raise InvalidContainer("WAV must be 16-bit uncompressed PCM")
+  if audio_format != 1 ||
+    bits_per_sample != 16 ||
+    data_off < 0 ||
+    channels < 1 ||
+    sample_rate <= 0 ||
+    (data_size & 1) != 0 {
+    raise InvalidContainer(
+      "WAV must be valid 16-bit uncompressed PCM with positive channels/sample rate",
+    )
   }
   let n = data_size / 2
   let samples : FixedArray[Int32] = FixedArray::make(n, 0)

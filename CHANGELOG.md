@@ -2,6 +2,15 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.2.3` - 2026-12-23
+
+### Fixed
+- `wav.mbt`: Guarded `parse_wav_s16` against negative signed `Int32` chunk sizes (`>= 0x80000000`, which previously bypassed bounds checks and could loop or panic), odd `data_size`, `channels < 1`, and `sample_rate <= 0`.
+- `lc3bin.mbt` & `cmd/wasm_demo/main.mbt`: Rejected negative `total_samples` (bit 31 set) in `Lc3File::parse`, guarded `total_samples * channels` / upsampling / `+ delay_s` overflow in `decode_pcm_s16` and `lc3_demo_decode_with_plc`, and made `drop_start`/`drop_count` comparison overflow-safe.
+- `decoder.mbt` & `encoder.mbt`: Fixed `Int32` overflow in `Decoder::decode_core` (`frame_offset > buf.length() - frame_len`), validated `block_bytes` bounds in `MultiChannelEncoder::encode_block_s16` and `MultiChannelDecoder::decode_block_s16` before buffer allocation, and clamped `NaN`/out-of-range inputs in `Encoder::load_f64` to prevent state poisoning.
+- `docs/index.html`: Rendered dynamic error messages with `textContent` instead of `innerHTML`, clamped `dropStart`/`dropCount >= 0` and `durMs` in `init()`, capped `OfflineAudioContext` length to 5 seconds, checked `wavLen < 0`, and plotted channel 0 for multi-channel waveforms.
+- Added `edge_cases_test.mbt` covering all 20 `(dt, sr)` encode/decode configurations (at 20/80/400 B), full-scale square waves, `NaN`/out-of-range float PCM, 120+ random/malformed frame fuzz checks, and regression tests for all fixes above (74/74 tests across `wasm-gc`, `js`, and `native`).
+
 ## `0.2.2` - 2026-12-23
 
 ### Changed

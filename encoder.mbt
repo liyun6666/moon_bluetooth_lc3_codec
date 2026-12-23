@@ -160,8 +160,18 @@ fn Encoder::load_f64(
   let ns = frame_samples(self.dt, self.sr_pcm)
   let mut pos = offset
   for i = 0; i < ns; i = i + 1 {
-    let scaled = pcm[pos] * 32768.0
-    self.x[self.xs_off + i] = scaled
+    let raw = pcm[pos]
+    let clamped = if raw.is_nan() {
+      0.0
+    } else if raw < -1.0 {
+      -1.0
+    } else if raw > 1.0 {
+      1.0
+    } else {
+      raw
+    }
+    let scaled = clamped * 32768.0
+    self.x[self.xs_off + i] = if scaled > 32767.0 { 32767.0 } else { scaled }
     self.xt[self.xt_off + i] = sat16(scaled.to_int())
     pos += stride
   }
@@ -347,6 +357,10 @@ pub fn MultiChannelEncoder::encode_block_s16(
   pcm : FixedArray[Int32],
   block_bytes : Int32,
 ) -> Bytes raise Lc3Error {
+  if block_bytes < self.channels * LC3_MIN_FRAME_BYTES ||
+    block_bytes > self.channels * LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(block_bytes)
+  }
   let out : FixedArray[Byte] = FixedArray::make(block_bytes, b'\x00')
   let mut off = 0
   for ich = 0; ich < self.channels; ich = ich + 1 {

@@ -304,7 +304,7 @@ fn Decoder::decode_core(
       if frame_len < LC3_MIN_FRAME_BYTES ||
         frame_len > LC3_MAX_FRAME_BYTES ||
         frame_offset < 0 ||
-        frame_offset + frame_len > buf.length() {
+        frame_offset > buf.length() - frame_len {
         raise InvalidFrameBytes(frame_len)
       }
       let side = self.decode_bitstream(buf, frame_offset, frame_len)
@@ -470,6 +470,10 @@ pub fn MultiChannelDecoder::decode_block_s16(
   out : FixedArray[Int32],
 ) -> Int32 raise Lc3Error {
   let block_bytes = block.length()
+  if block_bytes < self.channels * LC3_MIN_FRAME_BYTES ||
+    block_bytes > self.channels * LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(block_bytes)
+  }
   let mut off = 0
   let mut plc_count = 0
   for ich = 0; ich < self.channels; ich = ich + 1 {

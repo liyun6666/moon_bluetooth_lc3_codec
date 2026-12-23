@@ -108,6 +108,9 @@ pub fn Lc3File::parse(data : Bytes) -> Lc3File raise Lc3Error {
   if channels < 1 || channels > LC3_MAX_CHANNELS {
     raise InvalidChannelCount(channels)
   }
+  if total_samples < 0 {
+    raise InvalidContainer("Invalid LC3 total_samples (negative)")
+  }
   let frame_duration = FrameDuration::from_us(frame_us)
   let sample_rate = SampleRate::from_hz(srate_hz)
   let frames : Array[Bytes] = []
@@ -263,13 +266,19 @@ pub fn Lc3File::decode_pcm_s16(
   )
   let frame_s = mdec.frame_samples()
   let delay_s = mdec.delay_samples()
-  let pcm_samples = if out_sr == hdr.sample_rate {
-    hdr.total_samples
+  let pcm_samples_64 = if out_sr == hdr.sample_rate {
+    hdr.total_samples.to_int64()
   } else {
-    (hdr.total_samples.to_int64() *
+    hdr.total_samples.to_int64() *
     out_sr.to_hz().to_int64() /
-    hdr.sample_rate.to_hz().to_int64()).to_int()
+    hdr.sample_rate.to_hz().to_int64()
   }
+  if pcm_samples_64 < 0L ||
+    pcm_samples_64 > (2147483647 - delay_s).to_int64() ||
+    pcm_samples_64 * hdr.channels.to_int64() > 2147483647L {
+    raise InvalidContainer("LC3 total_samples overflows buffer size")
+  }
+  let pcm_samples = pcm_samples_64.to_int()
   let encode_samples = pcm_samples + delay_s
   let out : FixedArray[Int32] = FixedArray::make(pcm_samples * hdr.channels, 0)
   let frame_pcm : FixedArray[Int32] = FixedArray::make(
