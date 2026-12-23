@@ -332,6 +332,13 @@ pub fn Decoder::decode_s16_slice(
   out_offset~ : Int32 = 0,
   stride~ : Int32 = 1,
 ) -> DecodeStatus raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    out_offset,
+    stride,
+    "Decoder::decode_s16_slice",
+  )
   let status = self.decode_core(Some(frame), frame_offset, frame_len)
   self.store_s16(out, out_offset, stride)
   self.complete()
@@ -366,6 +373,13 @@ pub fn Decoder::decode_s24(
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
 ) -> DecodeStatus raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    offset,
+    stride,
+    "Decoder::decode_s24",
+  )
   let status = self.decode_core(Some(frame), 0, frame.length())
   self.store_s24(out, offset, stride)
   self.complete()
@@ -381,6 +395,13 @@ pub fn Decoder::decode_f64(
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
 ) -> DecodeStatus raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    offset,
+    stride,
+    "Decoder::decode_f64",
+  )
   let status = self.decode_core(Some(frame), 0, frame.length())
   self.store_f64(out, offset, stride)
   self.complete()
@@ -474,6 +495,13 @@ pub fn MultiChannelDecoder::decode_block_s16(
     block_bytes > self.channels * LC3_MAX_FRAME_BYTES {
     raise InvalidFrameBytes(block_bytes)
   }
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelDecoder::decode_block_s16",
+  )
   let mut off = 0
   let mut plc_count = 0
   for ich = 0; ich < self.channels; ich = ich + 1 {

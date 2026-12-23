@@ -210,3 +210,157 @@ test "Container, slice offset, and multi-channel bounds reject overflow and malf
   }
   assert_true(short_dec is Err(InvalidFrameBytes(10)))
 }
+
+///|
+test "PCM offset/stride validation prevents OOB and leaves codec state intact" {
+  let enc = @moon_bluetooth_lc3_codec.Encoder::new(Dt10m, Sr16k)
+  let dec = @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
+  let ns = enc.frame_samples()
+  let pcm : FixedArray[Int32] = FixedArray::make(ns, 0)
+  let pcm_f : FixedArray[Double] = FixedArray::make(ns, 0.0)
+  let frame = Bytes::make(40, b'\x00')
+  let out : FixedArray[Int32] = FixedArray::make(ns, 0)
+  let out_f : FixedArray[Double] = FixedArray::make(ns, 0.0)
+  // Negative offset, non-positive stride, too-short buffer, and stride overflow
+  assert_true(
+    (Ok(enc.encode_s16(pcm, 40, offset=-1)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(enc.encode_s16(pcm, 40, stride=0)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(enc.encode_s16(FixedArray::make(ns - 1, 0), 40)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(enc.encode_s24(pcm, 40, stride=2)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(enc.encode_f64(pcm_f, 40, offset=1)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(enc.encode_s16(pcm, 40, stride=2147483647)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(dec.decode_s16(frame, out, offset=-1)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(dec.decode_s16_slice(frame, 0, 40, out, stride=-2)) catch {
+      e => Err(e)
+    })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(dec.decode_s24(frame, FixedArray::make(ns - 1, 0))) catch {
+      e => Err(e)
+    })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(dec.decode_f64(frame, out_f, offset=1)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  // State must match a fresh encoder after rejected calls (and bad nbytes)
+  assert_true(
+    (Ok(enc.encode_s16(pcm, 10)) catch { e => Err(e) })
+    is Err(InvalidFrameBytes(10)),
+  )
+  let fresh_enc = @moon_bluetooth_lc3_codec.Encoder::new(Dt10m, Sr16k)
+  let sig : FixedArray[Int32] = FixedArray::makei(ns, fn(i) {
+    i * 97 % 10000 - 5000
+  })
+  assert_eq(enc.encode_s16(sig, 40), fresh_enc.encode_s16(sig, 40))
+  // Multi-channel short buffer rejected before mutating channel 0
+  let menc = @moon_bluetooth_lc3_codec.MultiChannelEncoder::new(Dt10m, Sr16k, 2)
+  let mdec = @moon_bluetooth_lc3_codec.MultiChannelDecoder::new(Dt10m, Sr16k, 2)
+  assert_true(
+    (Ok(menc.encode_block_s16(FixedArray::make(ns * 2 - 1, 0), 80)) catch {
+      e => Err(e)
+    })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(
+      mdec.decode_block_s16(
+        Bytes::make(80, b'\x00'),
+        FixedArray::make(ns * 2 - 1, 0),
+      ),
+    ) catch {
+      e => Err(e)
+    })
+    is Err(InvalidContainer(_)),
+  )
+}
+
+///|
+test "Strided fuzz suite across 4 (dt, sr) configs verifies guard slots and recovery" {
+  let configs : FixedArray[
+    (
+      @moon_bluetooth_lc3_codec.FrameDuration,
+      @moon_bluetooth_lc3_codec.SampleRate,
+      Int32,
+    ),
+  ] = [
+    (Dt2m5, Sr8k, 20),
+    (Dt5m, Sr16k, 30),
+    (Dt7m5, Sr24k, 60),
+    (Dt10m, Sr48k, 120),
+  ]
+  let mut seed = 0xCAFEBABEU
+  let next_u32 = fn() {
+    seed = seed * 1664525U + 1013904223U
+    seed
+  }
+  let sentinel = -777777
+  for cfg in configs {
+    let (dt, sr, nbytes) = cfg
+    let enc = @moon_bluetooth_lc3_codec.Encoder::new(dt, sr)
+    let dec = @moon_bluetooth_lc3_codec.Decoder::new(dt, sr)
+    let ns = enc.frame_samples()
+    for f = 0; f < 160; f = f + 1 {
+      let stride = 1 + (next_u32() % 4U).reinterpret_as_int()
+      let offset = (next_u32() % 5U).reinterpret_as_int()
+      let total = offset + (ns - 1) * stride + 3
+      let in_buf : FixedArray[Int32] = FixedArray::make(total, sentinel)
+      let out_buf : FixedArray[Int32] = FixedArray::make(total, sentinel)
+      for i = 0; i < ns; i = i + 1 {
+        let s = (next_u32() % 65536U).reinterpret_as_int() - 32768
+        in_buf[offset + i * stride] = s
+      }
+      let frame = enc.encode_s16(in_buf, nbytes, offset~, stride~)
+      assert_eq(frame.length(), nbytes)
+      let target = if f % 7 == 0 {
+        // Flip one pseudo-random byte to test error handling / PLC recovery
+        let idx = (next_u32() % nbytes.reinterpret_as_uint()).reinterpret_as_int()
+        Bytes::makei(nbytes, fn(k) {
+          if k == idx {
+            (frame[k].to_int() ^ 0xA5).to_byte()
+          } else {
+            frame[k]
+          }
+        })
+      } else {
+        frame
+      }
+      let st = dec.decode_s16(target, out_buf, offset~, stride~)
+      assert_true(st == Ok || st == PlcConcealed)
+      // Verify untouched sentinel slots and S16 range of written slots
+      for j = 0; j < total; j = j + 1 {
+        let is_slot = j >= offset &&
+          (j - offset) % stride == 0 &&
+          (j - offset) / stride < ns
+        if is_slot {
+          assert_true(out_buf[j] >= -32768 && out_buf[j] <= 32767)
+        } else {
+          assert_eq(out_buf[j], sentinel)
+        }
+      }
+    }
+  }
+}

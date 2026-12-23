@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `js`, and `native` targets.
 
-## Features (`0.2.2`)
+## Features (`0.2.4`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -84,7 +84,9 @@ moon test --target native
 ### Bidirectional Interoperability Against `google/liblc3`
 
 - **Decoder differential suite (`differential_test.mbt`)**: 11 streams encoded by `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 11 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
-- **Encoder interoperability suite (`interop_test.mbt`)**: 13 scenarios cross-validated against `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, LSB mode, stereo, 48->16 kHz downsampling, transient bursts, silence, voiced LTPF). All 13 decode with `0` errors; 11/13 are **100.0% byte-for-byte identical** to `elc3`, and the remaining 2 (`sr48k_7m5_128k_mono`, `sr48k_10m_160k_stereo`) match 97.67% and >99% of bytes respectively with SNR within 0.01 dB of `liblc3`.
+- **Encoder interoperability suite (`interop_test.mbt`)**: 13 standard `7.5/10 ms` scenarios cross-validated against `elc3`/`dlc3` (0 decode errors, 11/13 byte-for-byte identical, remaining 2 within 0.01 dB SNR).
+- **LC3plus non-HR interoperability suite (`interop_lc3plus_test.mbt`)**: 16 `2.5/5 ms` scenarios cross-validated against `elc3`/`dlc3` (0 decode errors, 11/16 byte-for-byte identical; remaining 4 `f0` diffs avoid an upstream `liblc3` `rm / sqrt(e0 * 0.0) = +inf` quirk).
+- **Safety & fuzzing (`edge_cases_test.mbt`)**: `offset`/`stride`/overflow guards before state mutation (non-raising `decode_plc_*` signatures preserved), 20 `(dt, sr)` configs, malformed/random frame fuzzing, and 640-frame strided sentinel fuzzing (**92/92** tests on `wasm-gc`, `js`, and `native`).
 
 ### Performance Summary (`0.2.2`, Node v22.20.0, i7-13650HX)
 

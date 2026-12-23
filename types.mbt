@@ -453,6 +453,32 @@ pub fn sat16(v : Int32) -> Int32 {
 }
 
 ///|
+/// Validate that `ns` samples accessed at `offset + i * stride` fit inside a
+/// buffer of length `buf_len` without negative indices, non-positive stride,
+/// or `Int32` overflow.
+fn check_pcm_bounds(
+  buf_len : Int32,
+  ns : Int32,
+  offset : Int32,
+  stride : Int32,
+  label : String,
+) -> Unit raise Lc3Error {
+  if ns < 0 || offset < 0 || stride < 1 || buf_len < 0 {
+    raise InvalidContainer("\{label}: invalid buffer offset/stride")
+  }
+  if ns == 0 {
+    return
+  }
+  if offset >= buf_len {
+    raise InvalidContainer("\{label}: buffer offset out of bounds")
+  }
+  let span = (ns - 1).to_int64() * stride.to_int64()
+  if span > (buf_len - 1 - offset).to_int64() {
+    raise InvalidContainer("\{label}: buffer too short for frame samples")
+  }
+}
+
+///|
 /// Signed 24-bit PCM saturation.
 pub fn sat24(v : Int32) -> Int32 {
   clip_int(v, -8388608, 8388607)

@@ -2,6 +2,13 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.2.4` - 2026-12-23
+
+### Added
+- **LC3plus non-HR (2.5 ms / 5 ms) interoperability suite (`interop_lc3plus_test.mbt`)**: 16 scenarios cross-validated against compiled `google/liblc3` (`elc3`/`dlc3`) across 8–48 kHz, stereo, high-rate LSB, 48→16 kHz downsampling, transient bursts, voiced LTPF, and silence. All 16 decode in `dlc3` with `0` errors (`M->M vs M->C` `Max Abs Diff <= 1 LSB`, `RMS <= 0.056 LSB`); 11/16 are **100.00% byte-for-byte identical** to `elc3`. On `f0` (zero history) of 4 cases, upstream `liblc3`'s `detect_pitch` (`src/ltpf.c:601`) divides by `0.0` yielding `+inf > 0.6` (phantom `pitch_present = 1`); this port's `prod <= 0.0` guard returns `0.0`, saving 10 bits and matching or exceeding reference SNR.
+- **PCM `offset`/`stride` validation (`types.mbt`, `encoder.mbt`, `decoder.mbt`)**: Added overflow-safe `check_pcm_bounds` before state mutation on `Encoder::{encode_s16, encode_s24, encode_f64}`, `Decoder::{decode_s16, decode_s16_slice, decode_s24, decode_f64}`, `MultiChannelEncoder::encode_block_s16`, and `MultiChannelDecoder::decode_block_s16` (reusing `InvalidContainer` to preserve `0.2.x` `Lc3Error` compatibility; `decode_plc_s16`/`decode_plc_f64` keep non-raising signatures). Also validates `nbytes` before `load_*` on single-channel `Encoder`.
+- **Expanded regression & strided fuzz tests (`edge_cases_test.mbt`)**: Verified invalid `offset`/`stride`/buffer-short calls leave codec state uncorrupted, plus a 640-frame strided (`stride = 1..4`, non-zero offsets, sentinel slots) fuzz suite across `Dt2m5/Sr8k`, `Dt5m/Sr16k`, `Dt7m5/Sr24k`, and `Dt10m/Sr48k` with injected bit flips and recovery (**92/92** tests across `wasm-gc`, `js`, and `native`).
+
 ## `0.2.3` - 2026-12-23
 
 ### Fixed

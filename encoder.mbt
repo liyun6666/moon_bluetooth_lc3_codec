@@ -266,6 +266,16 @@ pub fn Encoder::encode_s16(
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
 ) -> Bytes raise Lc3Error {
+  if nbytes < LC3_MIN_FRAME_BYTES || nbytes > LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(nbytes)
+  }
+  check_pcm_bounds(
+    pcm.length(),
+    self.frame_samples(),
+    offset,
+    stride,
+    "Encoder::encode_s16",
+  )
   self.load_s16(pcm, offset, stride)
   self.encode_core(nbytes)
 }
@@ -279,6 +289,16 @@ pub fn Encoder::encode_s24(
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
 ) -> Bytes raise Lc3Error {
+  if nbytes < LC3_MIN_FRAME_BYTES || nbytes > LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(nbytes)
+  }
+  check_pcm_bounds(
+    pcm.length(),
+    self.frame_samples(),
+    offset,
+    stride,
+    "Encoder::encode_s24",
+  )
   self.load_s24(pcm, offset, stride)
   self.encode_core(nbytes)
 }
@@ -292,6 +312,16 @@ pub fn Encoder::encode_f64(
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
 ) -> Bytes raise Lc3Error {
+  if nbytes < LC3_MIN_FRAME_BYTES || nbytes > LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(nbytes)
+  }
+  check_pcm_bounds(
+    pcm.length(),
+    self.frame_samples(),
+    offset,
+    stride,
+    "Encoder::encode_f64",
+  )
   self.load_f64(pcm, offset, stride)
   self.encode_core(nbytes)
 }
@@ -361,6 +391,13 @@ pub fn MultiChannelEncoder::encode_block_s16(
     block_bytes > self.channels * LC3_MAX_FRAME_BYTES {
     raise InvalidFrameBytes(block_bytes)
   }
+  check_pcm_bounds(
+    pcm.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelEncoder::encode_block_s16",
+  )
   let out : FixedArray[Byte] = FixedArray::make(block_bytes, b'\x00')
   let mut off = 0
   for ich = 0; ich < self.channels; ich = ich + 1 {

@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `js`, and `native` targets.
 
-## Features (`0.2.2`)
+## Features (`0.2.4`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -70,7 +70,9 @@ moon test --target native
 ### Bidirectional Interoperability Against `google/liblc3`
 
 - **Decoder differential suite (`differential_test.mbt`)**: 11 streams encoded by `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 11 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
-- **Encoder interoperability suite (`interop_test.mbt`)**: 13 scenarios cross-validated against `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, LSB mode, stereo, 48->16 kHz downsampling, transient bursts, silence, voiced LTPF). All 13 decode with `0` errors; 11/13 are **100.0% byte-for-byte identical** to `elc3`, and the remaining 2 (`sr48k_7m5_128k_mono`, `sr48k_10m_160k_stereo`) match 97.67% and >99% of bytes respectively with SNR within 0.01 dB of `liblc3`.
+- **Encoder interoperability suite (`interop_test.mbt`)**: 13 standard `7.5/10 ms` scenarios cross-validated against `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, LSB mode, stereo, 48->16 kHz downsampling, transient bursts, silence, voiced LTPF). All 13 decode with `0` errors; 11/13 are **100.0% byte-for-byte identical** to `elc3`, and the remaining 2 (`sr48k_7m5_128k_mono`, `sr48k_10m_160k_stereo`) match 97.67% and >99% of bytes respectively with SNR within 0.01 dB of `liblc3`.
+- **LC3plus non-HR encoder interoperability suite (`interop_lc3plus_test.mbt`)**: 16 scenarios (`2.5 ms` / `5 ms`) cross-validated against `elc3` and `dlc3` (8-48 kHz, stereo, LSB, 48->16 kHz downsampling, transient, voiced LTPF, silence). All 16 decode with `0` errors (`Max Abs Diff <= 1 LSB`, `RMS <= 0.056 LSB`); 11/16 are **100.00% byte-for-byte identical**. On `f0` of 4 cases, `google/liblc3`'s `detect_pitch` (`src/ltpf.c:601`) produces `rm / sqrt(e0 * 0.0) = +inf > 0.6`; this port guards `prod <= 0.0` to avoid the phantom `pitch_present` bit, achieving equal or higher SNR.
+- **Buffer bounds & fuzz testing (`edge_cases_test.mbt`)**: All 20 `(dt, sr)` configs, full-scale square waves, `NaN`/out-of-range floats, container/slice overflow guards, `offset`/`stride` validation before state mutation, 120+ malformed/random frame fuzz cases, and 640-frame strided sentinel fuzzing (**92/92** tests passing on `wasm-gc`, `js`, and `native`). Note: `decode_plc_s16`/`decode_plc_f64` keep non-raising `0.2.x` signatures.
 
 ### Performance Summary (`0.2.2`, Node v22.20.0, i7-13650HX)
 
@@ -92,7 +94,7 @@ Note: Switching `ltpf_dot` in `ltpf.mbt` from `Int64` to exact IEEE-754 `Double`
 ## Scope Boundaries & Release Notes
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
-- **CI History Note**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`). This was fixed in `v0.2.1` (`foreign_library` + `#export_name`) and superseded by `v0.2.2` (`actions/checkout@v7` Node 24 runtime, JS `ltpf_dot` speedup).
+- **CI History Note**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`). This was fixed in `v0.2.1` and superseded by `v0.2.4` (`92/92` tests, `2.5/5 ms` interop, bounds validation, `actions/checkout@v7`).
 
 ## Documentation
 
