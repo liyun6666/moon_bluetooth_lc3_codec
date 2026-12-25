@@ -2,6 +2,11 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.2.6` - 2026-12-25
+
+### Fixed
+- `.github/workflows/ci.yml`: Filtered the `^// Generated ` header comment line in `git diff -I '^// Generated '` during `moon info` verification so cross-version MoonBit toolchains (`// Generated using 'moon info'` vs `// Generated file`) compare actual `.mbti` interface declarations cleanly. No library API or codec behavior changes from `0.2.5`.
+
 ## `0.2.5` - 2026-12-25
 
 ### Added

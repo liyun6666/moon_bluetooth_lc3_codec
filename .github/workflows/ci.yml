@@ -31,7 +31,7 @@ jobs:
       - name: Verify generated .mbti interfaces are up to date
         run: |
           moon info
-          git diff --exit-code -- '*.mbti'
+          git diff --exit-code -I '^// Generated ' -- '*.mbti'
 
       - name: Run test suite (wasm-gc, zero warnings)
         run: moon test --target wasm-gc --deny-warn
