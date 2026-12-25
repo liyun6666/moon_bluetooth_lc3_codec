@@ -20,7 +20,7 @@ jobs:
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
       - name: Show MoonBit version
-        run: moon version
+        run: moon version --all
 
       - name: Check formatting
         run: moon fmt --check
@@ -28,14 +28,19 @@ jobs:
       - name: Type-check (zero warnings)
         run: moon check --deny-warn
 
-      - name: Run test suite (wasm-gc)
-        run: moon test --target wasm-gc
+      - name: Verify generated .mbti interfaces are up to date
+        run: |
+          moon info
+          git diff --exit-code -- '*.mbti'
 
-      - name: Run test suite (js)
-        run: moon test --target js
+      - name: Run test suite (wasm-gc, zero warnings)
+        run: moon test --target wasm-gc --deny-warn
 
-      - name: Run test suite (native)
-        run: moon test --target native
+      - name: Run test suite (js, zero warnings)
+        run: moon test --target js --deny-warn
+
+      - name: Run test suite (native, zero warnings)
+        run: moon test --target native --deny-warn
 
       - name: Run end-to-end codec demo
         run: moon run cmd/main
@@ -43,7 +48,8 @@ jobs:
       - name: Run benchmark suite (release)
         run: moon run cmd/bench --release
 
-      - name: Build Wasm-GC and JS playground artifacts
+      - name: Build CLI, Wasm-GC, and JS release artifacts
         run: |
+          moon build cmd/main --target native --release
           moon build cmd/wasm_demo --target wasm-gc --release
           moon build cmd/wasm_demo --target js --release

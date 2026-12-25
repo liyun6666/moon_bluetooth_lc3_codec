@@ -19,7 +19,7 @@
 /// Time-domain transient attack detector used by LC3 SNS smoothing.
 
 ///|
-struct AttDetState {
+priv struct AttDetState {
   mut en1 : Int32
   mut an1 : Int32
   mut p_att : Int32

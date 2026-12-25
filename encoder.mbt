@@ -29,7 +29,7 @@ fn temporal_history_samples(sr : SampleRate) -> Int32 {
 /// Retains attack detection state, LTPF pitch analysis buffers, spectral bit
 /// reservoir smoothing, temporal lookback samples, and MDCT window delay state
 /// across consecutive frames.
-pub struct Encoder {
+struct Encoder {
   dt : FrameDuration
   sr : SampleRate
   sr_pcm : SampleRate
@@ -328,7 +328,7 @@ pub fn Encoder::encode_f64(
 
 ///|
 /// Multi-channel interleaved LC3 encoder (1 to 8 channels).
-pub struct MultiChannelEncoder {
+struct MultiChannelEncoder {
   channels : Int32
   encoders : FixedArray[Encoder]
 }
@@ -381,6 +381,30 @@ pub fn MultiChannelEncoder::delay_samples(self : MultiChannelEncoder) -> Int32 {
 }
 
 ///|
+/// Coded stream sample rate configured for this multi-channel encoder.
+pub fn MultiChannelEncoder::sample_rate(
+  self : MultiChannelEncoder,
+) -> SampleRate {
+  self.encoders[0].sample_rate()
+}
+
+///|
+/// Input PCM sample rate (equals `sample_rate()` unless downsampling is active).
+pub fn MultiChannelEncoder::pcm_sample_rate(
+  self : MultiChannelEncoder,
+) -> SampleRate {
+  self.encoders[0].pcm_sample_rate()
+}
+
+///|
+/// Frame duration configured for this multi-channel encoder.
+pub fn MultiChannelEncoder::frame_duration(
+  self : MultiChannelEncoder,
+) -> FrameDuration {
+  self.encoders[0].frame_duration()
+}
+
+///|
 /// Encode one interleaved S16 PCM frame into a concatenated `block_bytes`-byte frame block.
 pub fn MultiChannelEncoder::encode_block_s16(
   self : MultiChannelEncoder,
@@ -404,6 +428,80 @@ pub fn MultiChannelEncoder::encode_block_s16(
     let fbytes = block_bytes / self.channels +
       (if ich < block_bytes % self.channels { 1 } else { 0 })
     let frame = self.encoders[ich].encode_s16(
+      pcm,
+      fbytes,
+      offset=ich,
+      stride=self.channels,
+    )
+    for k = 0; k < fbytes; k = k + 1 {
+      out[off + k] = frame[k]
+    }
+    off += fbytes
+  }
+  Bytes::makei(block_bytes, fn(i) { out[i] })
+}
+
+///|
+/// Encode one interleaved S24 PCM frame (`[-8388608, 8388607]`) into a concatenated `block_bytes`-byte frame block.
+pub fn MultiChannelEncoder::encode_block_s24(
+  self : MultiChannelEncoder,
+  pcm : FixedArray[Int32],
+  block_bytes : Int32,
+) -> Bytes raise Lc3Error {
+  if block_bytes < self.channels * LC3_MIN_FRAME_BYTES ||
+    block_bytes > self.channels * LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(block_bytes)
+  }
+  check_pcm_bounds(
+    pcm.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelEncoder::encode_block_s24",
+  )
+  let out : FixedArray[Byte] = FixedArray::make(block_bytes, b'\x00')
+  let mut off = 0
+  for ich = 0; ich < self.channels; ich = ich + 1 {
+    let fbytes = block_bytes / self.channels +
+      (if ich < block_bytes % self.channels { 1 } else { 0 })
+    let frame = self.encoders[ich].encode_s24(
+      pcm,
+      fbytes,
+      offset=ich,
+      stride=self.channels,
+    )
+    for k = 0; k < fbytes; k = k + 1 {
+      out[off + k] = frame[k]
+    }
+    off += fbytes
+  }
+  Bytes::makei(block_bytes, fn(i) { out[i] })
+}
+
+///|
+/// Encode one interleaved normalized float PCM frame (`[-1.0, 1.0]`) into a concatenated `block_bytes`-byte frame block.
+pub fn MultiChannelEncoder::encode_block_f64(
+  self : MultiChannelEncoder,
+  pcm : FixedArray[Double],
+  block_bytes : Int32,
+) -> Bytes raise Lc3Error {
+  if block_bytes < self.channels * LC3_MIN_FRAME_BYTES ||
+    block_bytes > self.channels * LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(block_bytes)
+  }
+  check_pcm_bounds(
+    pcm.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelEncoder::encode_block_f64",
+  )
+  let out : FixedArray[Byte] = FixedArray::make(block_bytes, b'\x00')
+  let mut off = 0
+  for ich = 0; ich < self.channels; ich = ich + 1 {
+    let fbytes = block_bytes / self.channels +
+      (if ich < block_bytes % self.channels { 1 } else { 0 })
+    let frame = self.encoders[ich].encode_f64(
       pcm,
       fbytes,
       offset=ich,

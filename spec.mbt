@@ -27,7 +27,7 @@ priv struct SpecSide {
 }
 
 ///|
-struct SpecAnalysis {
+priv struct SpecAnalysis {
   mut nbits_off : Double
   mut nbits_spare : Int32
 }

@@ -2,6 +2,22 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.2.5` - 2026-12-25
+
+### Added
+- **Symmetric Container, Multi-Channel & PLC APIs**:
+  - `Lc3File::from_wav`: direct 16-bit PCM WAV -> `.lc3` transcoding (with optional `sr` downsampling), symmetric with `Lc3File::decode_to_wav`.
+  - `Decoder::decode_plc_s24` and `Decoder::{decode_s24_slice, decode_f64_slice}`: full S16/S24/Float64 parity on slice decoding and PLC; `decode_plc_s16`, `decode_plc_s24`, and `decode_plc_f64` now perform `check_pcm_bounds` validation (`raise Lc3Error`) before state mutation.
+  - `MultiChannelEncoder::{encode_block_s24, encode_block_f64, sample_rate, pcm_sample_rate, frame_duration}` and `MultiChannelDecoder::{decode_block_s24, decode_block_f64, decode_plc_block_s16, decode_plc_block_s24, decode_plc_block_f64, sample_rate, pcm_sample_rate, frame_duration}`: complete 1-8 channel format parity and block-level PLC concealment (now used directly by `cmd/wasm_demo` and `cmd/main`).
+- **Golden LC3plus non-HR Decoder Differential Suite (`differential_lc3plus_test.mbt`)**:
+  - 9 golden `elc3 -> dlc3 / plc_oracle` sample-accurate tests for `2.5 ms` and `5 ms` frames across 8-48 kHz, LSB mode, stereo, 16->48 kHz upsampling, and 2-frame PLC recovery (`Max Abs Diff <= 1 LSB`, `RMS <= 0.05 LSB`), bringing the full suite to **102/102** tests across `wasm-gc`, `js`, and `native`.
+- **Subpackage Documentation**: Added `README.md` to `cmd/main`, `cmd/bench`, and `cmd/wasm_demo` for Mooncakes package indexing.
+
+### Changed & Fixed
+- **API Encapsulation**: Made `Encoder`, `Decoder`, `MultiChannelEncoder`, and `MultiChannelDecoder` opaque public types (`type ...`) and marked internal DSP state structs (`AttDetState`, `LtpfAnalysis`, `LtpfSynthesis`, `PlcState`, `SpecAnalysis`) `priv`, removing internal working-buffer leaks from `pkg.generated.mbti` and Mooncakes API docs.
+- **Container EOF Guard (`lc3bin.mbt`)**: `Lc3File::parse` now rejects a trailing 1-byte truncated frame length prefix at EOF (`pos != data.length()`).
+- **CI & License Uniformity**: Added `moon info` interface drift verification, `--deny-warn` on all three `moon test` targets, and `cmd/main` native release build to `.github/workflows/ci.yml`; added explicit Apache-2.0 headers to all remaining `*_test.mbt` / `*_wbtest.mbt` files (100% `.mbt` coverage).
+
 ## `0.2.4` - 2026-12-23
 
 ### Added

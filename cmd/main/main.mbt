@@ -16,11 +16,13 @@
 ///|
 /// Runnable end-to-end CLI demonstration for `liyun6666/moon_bluetooth_lc3_codec`.
 ///
-/// Covers both full `0.2.0` LC3 encoding and decoding pipelines:
+/// Covers full `0.2.5` LC3 / LC3plus (non-HR) encoding and decoding pipelines:
 ///   1. Decodes an embedded real `google/liblc3`-encoded 16 kHz / 10 ms / 32 kbps `.lc3` stream.
-///   2. Generates a 16 kHz / 10 ms rich harmonic signal, encodes it into standard `.lc3`
-///      bytes (`0xCC1C` header), decodes it back to 16-bit WAV, and reports compression ratio and SNR.
+///   2. Generates a 16 kHz / 10 ms harmonic signal, transcodes WAV -> `.lc3` -> WAV via
+///      `Lc3File::from_wav` and `Lc3File::decode_to_wav`, and reports compression ratio and SNR.
 ///   3. Simulates packet loss (dropping 2 consecutive frames) to verify PLC concealment and recovery.
+///   4. Runs 2-channel stereo 5 ms (LC3plus non-HR) `MultiChannelEncoder` / `MultiChannelDecoder`
+///      with `decode_plc_block_s16` multi-channel packet loss concealment.
 
 ///|
 fn bytes_from_ints(arr : FixedArray[Int32]) -> Bytes {
@@ -85,7 +87,7 @@ fn main {
     let hdr = ref_lc3.header
     let (ref_pcm, ref_hz, ref_plc) = ref_lc3.decode_pcm_s16()
     let ref_wav = ref_lc3.decode_to_wav()
-    println("moon_bluetooth_lc3_codec 0.2.0 codec demo")
+    println("moon_bluetooth_lc3_codec 0.2.5 codec demo")
     println(
       "[1] google/liblc3 stream decode: \{hdr.sample_rate.to_hz()} Hz, \{hdr.frame_duration.to_us()} us, \{hdr.bitrate} bps, \{ref_lc3.frames.length()} frames",
     )
@@ -104,7 +106,8 @@ fn main {
         3000.0 * @math.cos(2.0 * pi * 2150.0 * t)
       orig_pcm[i] = @lc3.sat16(s.to_int())
     }
-    let enc_file = @lc3.Lc3File::from_pcm_s16(Dt10m, Sr16k, 32000, 1, orig_pcm)
+    let orig_wav = @lc3.encode_wav_s16(orig_pcm, 16000, 1)
+    let enc_file = @lc3.Lc3File::from_wav(orig_wav, Dt10m, 32000)
     let lc3_bin = enc_file.to_bytes()
     let parsed = @lc3.Lc3File::parse(lc3_bin)
     let (rt_pcm, rt_hz, rt_plc) = parsed.decode_pcm_s16()
@@ -113,7 +116,7 @@ fn main {
     let raw_bytes = n_samples * 2
     let ratio = raw_bytes.to_double() / lc3_bin.length().to_double()
     println(
-      "[2] pure-MoonBit encode->.lc3->decode roundtrip: \{n_samples} samples @ \{rt_hz} Hz (32 kbps, 10 ms)",
+      "[2] pure-MoonBit WAV->.lc3->WAV roundtrip: \{n_samples} samples @ \{rt_hz} Hz (32 kbps, 10 ms)",
     )
     println(
       "    raw_pcm=\{raw_bytes} B -> lc3=\{lc3_bin.length()} B (\{ratio}x compression), wav=\{rt_wav.length()} B, plc=\{rt_plc}, snr=\{snr} dB",
@@ -137,6 +140,29 @@ fn main {
     }
     println(
       "[3] packet loss simulation (drop frames 3 & 4): ok_frames=\{ok_cnt}, plc_frames=\{plc_cnt}",
+    )
+    // 4. Stereo 5 ms (LC3plus non-HR) MultiChannelEncoder / MultiChannelDecoder + block PLC
+    let menc = @lc3.MultiChannelEncoder::new(Dt5m, Sr48k, 2)
+    let mdec = @lc3.MultiChannelDecoder::new(Dt5m, Sr48k, 2)
+    let mns = menc.frame_samples()
+    let blk_bytes = @lc3.frame_block_bytes(Dt5m, 2, 192000)
+    let st_in : FixedArray[Int32] = FixedArray::makei(mns * 2, fn(i) {
+      let t = (i / 2).to_double() / 48000.0
+      let f_hz = if i % 2 == 0 { 440.0 } else { 660.0 }
+      @lc3.sat16((10000.0 * @math.sin(2.0 * pi * f_hz * t)).to_int())
+    })
+    let st_out : FixedArray[Int32] = FixedArray::make(mns * 2, 0)
+    let mut mc_plc = 0
+    for f = 0; f < 6; f = f + 1 {
+      let blk = menc.encode_block_s16(st_in, blk_bytes)
+      mc_plc += if f == 3 {
+        mdec.decode_plc_block_s16(st_out)
+      } else {
+        mdec.decode_block_s16(blk, st_out)
+      }
+    }
+    println(
+      "[4] stereo 48 kHz / 5 ms / 192 kbps multi-channel + block PLC: 6 blocks (\{blk_bytes} B/block), concealed_channels=\{mc_plc}",
     )
   } catch {
     e => println("Error: \{@debug.to_string(e)}")

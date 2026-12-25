@@ -364,3 +364,152 @@ test "Strided fuzz suite across 4 (dt, sr) configs verifies guard slots and reco
     }
   }
 }
+
+///|
+test "Symmetric Lc3File::from_wav, trailing EOF guard, S24/Float64 multi-channel, and PLC bounds" {
+  // 1. Trailing 1-byte truncated EOF in Lc3File::parse must raise InvalidContainer
+  let trunc_eof : FixedArray[Byte] = FixedArray::make(19, b'\x00')
+  trunc_eof[0] = b'\x1C'
+  trunc_eof[1] = b'\xCC'
+  trunc_eof[2] = b'\x12'
+  trunc_eof[4] = b'\xA0'
+  trunc_eof[8] = b'\x01'
+  trunc_eof[10] = b'\xE8'
+  trunc_eof[11] = b'\x03'
+  trunc_eof[18] = b'\x28' // lonely 1-byte length prefix at EOF
+  assert_true(
+    (Ok(@moon_bluetooth_lc3_codec.Lc3File::parse(Bytes::from_array(trunc_eof))) catch {
+      e => Err(e)
+    })
+    is Err(InvalidContainer(_)),
+  )
+
+  // 2. Lc3File::from_wav <-> decode_to_wav roundtrip (including 48 -> 16 kHz downsampling)
+  let pi = 3.14159265358979323846
+  let n48 = 480 * 4
+  let pcm48 : FixedArray[Int32] = FixedArray::makei(n48, fn(i) {
+    let t = i.to_double() / 48000.0
+    @moon_bluetooth_lc3_codec.sat16(
+      (11000.0 * @math.sin(2.0 * pi * 520.0 * t)).to_int(),
+    )
+  })
+  let wav48 = @moon_bluetooth_lc3_codec.encode_wav_s16(pcm48, 48000, 1)
+  let lc3_direct = @moon_bluetooth_lc3_codec.Lc3File::from_wav(
+    wav48,
+    Dt10m,
+    96000,
+  )
+  assert_eq(lc3_direct.header.sample_rate, Sr48k)
+  assert_eq(lc3_direct.header.total_samples, n48)
+  let wav_rt = @moon_bluetooth_lc3_codec.parse_wav_s16(
+    lc3_direct.decode_to_wav(),
+  )
+  assert_eq(wav_rt.sample_rate, 48000)
+  assert_eq(wav_rt.samples.length(), n48)
+  let lc3_down = @moon_bluetooth_lc3_codec.Lc3File::from_wav(
+    wav48,
+    Dt10m,
+    32000,
+    sr=Sr16k,
+  )
+  assert_eq(lc3_down.header.sample_rate, Sr16k)
+  assert_eq(lc3_down.header.total_samples, 160 * 4)
+
+  // 3. Single-channel PLC S16/S24/Float64 parity and bounds checks
+  let dec16 = @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
+  let dec24 = @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
+  let decf = @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
+  let ns16 = dec16.frame_samples()
+  let enc16 = @moon_bluetooth_lc3_codec.Encoder::new(Dt10m, Sr16k)
+  let seed_pcm : FixedArray[Int32] = FixedArray::makei(ns16, fn(i) {
+    @moon_bluetooth_lc3_codec.sat16(
+      (10000.0 * @math.sin(2.0 * pi * 440.0 * i.to_double() / 16000.0)).to_int(),
+    )
+  })
+  let seed_frame = enc16.encode_s16(seed_pcm, 40)
+  let b16 : FixedArray[Int32] = FixedArray::make(ns16, 0)
+  let b24 : FixedArray[Int32] = FixedArray::make(ns16, 0)
+  let bf : FixedArray[Double] = FixedArray::make(ns16, 0.0)
+  assert_eq(dec16.decode_s16(seed_frame, b16), Ok)
+  assert_eq(dec24.decode_s24(seed_frame, b24), Ok)
+  assert_eq(decf.decode_f64(seed_frame, bf), Ok)
+  assert_true(
+    (Ok(dec16.decode_plc_s16(b16, offset=-1)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(dec24.decode_plc_s24(b24, stride=0)) catch { e => Err(e) })
+    is Err(InvalidContainer(_)),
+  )
+  assert_true(
+    (Ok(decf.decode_plc_f64(FixedArray::make(ns16 - 1, 0.0))) catch {
+      e => Err(e)
+    })
+    is Err(InvalidContainer(_)),
+  )
+  assert_eq(dec16.decode_plc_s16(b16), PlcConcealed)
+  assert_eq(dec24.decode_plc_s24(b24), PlcConcealed)
+  assert_eq(decf.decode_plc_f64(bf), PlcConcealed)
+  for i = 0; i < ns16; i = i + 1 {
+    assert_true(((b24[i] >> 8) - b16[i]).abs() <= 1)
+    assert_true(((bf[i] * 32768.0).round().to_int() - b16[i]).abs() <= 1)
+  }
+
+  // 4. MultiChannelEncoder / MultiChannelDecoder S16, S24, Float64, and PLC block parity
+  let menc16 = @moon_bluetooth_lc3_codec.MultiChannelEncoder::new(
+    Dt5m,
+    Sr16k,
+    2,
+  )
+  let menc24 = @moon_bluetooth_lc3_codec.MultiChannelEncoder::new(
+    Dt5m,
+    Sr16k,
+    2,
+  )
+  let mencf = @moon_bluetooth_lc3_codec.MultiChannelEncoder::new(Dt5m, Sr16k, 2)
+  let mdec16 = @moon_bluetooth_lc3_codec.MultiChannelDecoder::new(
+    Dt5m,
+    Sr16k,
+    2,
+  )
+  let mdec24 = @moon_bluetooth_lc3_codec.MultiChannelDecoder::new(
+    Dt5m,
+    Sr16k,
+    2,
+  )
+  let mdecf = @moon_bluetooth_lc3_codec.MultiChannelDecoder::new(Dt5m, Sr16k, 2)
+  assert_eq(menc16.sample_rate(), Sr16k)
+  assert_eq(menc16.pcm_sample_rate(), Sr16k)
+  assert_eq(menc16.frame_duration(), Dt5m)
+  assert_eq(mdec16.sample_rate(), Sr16k)
+  assert_eq(mdec16.pcm_sample_rate(), Sr16k)
+  assert_eq(mdec16.frame_duration(), Dt5m)
+  let mns = menc16.frame_samples()
+  let in16 : FixedArray[Int32] = FixedArray::make(mns * 2, 0)
+  let in24 : FixedArray[Int32] = FixedArray::make(mns * 2, 0)
+  let inf : FixedArray[Double] = FixedArray::make(mns * 2, 0.0)
+  for i = 0; i < mns * 2; i = i + 1 {
+    let s = i * 131 % 16000 - 8000
+    in16[i] = s
+    in24[i] = s << 8
+    inf[i] = s.to_double() / 32768.0
+  }
+  let blk16 = menc16.encode_block_s16(in16, 60)
+  let blk24 = menc24.encode_block_s24(in24, 60)
+  let blkf = mencf.encode_block_f64(inf, 60)
+  assert_eq(blk16, blk24)
+  assert_eq(blk16, blkf)
+  let mo16 : FixedArray[Int32] = FixedArray::make(mns * 2, 0)
+  let mo24 : FixedArray[Int32] = FixedArray::make(mns * 2, 0)
+  let mof : FixedArray[Double] = FixedArray::make(mns * 2, 0.0)
+  assert_eq(mdec16.decode_block_s16(blk16, mo16), 0)
+  assert_eq(mdec24.decode_block_s24(blk24, mo24), 0)
+  assert_eq(mdecf.decode_block_f64(blkf, mof), 0)
+  assert_eq(mdec16.decode_plc_block_s16(mo16), 2)
+  assert_eq(mdec24.decode_plc_block_s24(mo24), 2)
+  assert_eq(mdecf.decode_plc_block_f64(mof), 2)
+  for i = 0; i < mns * 2; i = i + 1 {
+    assert_true(((mo24[i] >> 8) - mo16[i]).abs() <= 1)
+    assert_true(((mof[i] * 32768.0).round().to_int() - mo16[i]).abs() <= 1)
+  }
+}

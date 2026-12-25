@@ -20,7 +20,7 @@
 /// frame attenuation across consecutive lost or corrupted frames.
 
 ///|
-struct PlcState {
+priv struct PlcState {
   mut seed : Int32
   mut count : Int32
   mut alpha : Double

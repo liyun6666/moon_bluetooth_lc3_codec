@@ -26,7 +26,7 @@ priv struct LtpfData {
 }
 
 ///|
-struct LtpfSynthesis {
+priv struct LtpfSynthesis {
   mut active : Bool
   mut pitch : Int32
   c : FixedArray[Double]
@@ -133,7 +133,7 @@ let ltpf_h4_corr : FixedArray[Double] = [
 ]
 
 ///|
-struct LtpfAnalysis {
+priv struct LtpfAnalysis {
   mut active : Bool
   mut pitch : Int32
   mut nc0 : Double

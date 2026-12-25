@@ -32,7 +32,7 @@ priv struct SideData {
 ///
 /// Retains IMDCT overlap-add memory, LTPF circular pitch history, and PLC state
 /// across consecutive frames.
-pub struct Decoder {
+struct Decoder {
   dt : FrameDuration
   sr : SampleRate
   sr_pcm : SampleRate
@@ -365,6 +365,30 @@ pub fn Decoder::decode_s16(
 }
 
 ///|
+/// Decode a single LC3 frame slice into signed 24-bit PCM samples (`[-8388608, 8388607]`).
+pub fn Decoder::decode_s24_slice(
+  self : Decoder,
+  frame : Bytes,
+  frame_offset : Int32,
+  frame_len : Int32,
+  out : FixedArray[Int32],
+  out_offset~ : Int32 = 0,
+  stride~ : Int32 = 1,
+) -> DecodeStatus raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    out_offset,
+    stride,
+    "Decoder::decode_s24_slice",
+  )
+  let status = self.decode_core(Some(frame), frame_offset, frame_len)
+  self.store_s24(out, out_offset, stride)
+  self.complete()
+  status
+}
+
+///|
 /// Decode a single LC3 frame into signed 24-bit PCM samples (`[-8388608, 8388607]`).
 pub fn Decoder::decode_s24(
   self : Decoder,
@@ -373,15 +397,36 @@ pub fn Decoder::decode_s24(
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
 ) -> DecodeStatus raise Lc3Error {
+  self.decode_s24_slice(
+    frame,
+    0,
+    frame.length(),
+    out,
+    out_offset=offset,
+    stride~,
+  )
+}
+
+///|
+/// Decode a single LC3 frame slice into normalized floating-point PCM samples (`[-1.0, 1.0]`).
+pub fn Decoder::decode_f64_slice(
+  self : Decoder,
+  frame : Bytes,
+  frame_offset : Int32,
+  frame_len : Int32,
+  out : FixedArray[Double],
+  out_offset~ : Int32 = 0,
+  stride~ : Int32 = 1,
+) -> DecodeStatus raise Lc3Error {
   check_pcm_bounds(
     out.length(),
     self.frame_samples(),
-    offset,
+    out_offset,
     stride,
-    "Decoder::decode_s24",
+    "Decoder::decode_f64_slice",
   )
-  let status = self.decode_core(Some(frame), 0, frame.length())
-  self.store_s24(out, offset, stride)
+  let status = self.decode_core(Some(frame), frame_offset, frame_len)
+  self.store_f64(out, out_offset, stride)
   self.complete()
   status
 }
@@ -395,17 +440,14 @@ pub fn Decoder::decode_f64(
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
 ) -> DecodeStatus raise Lc3Error {
-  check_pcm_bounds(
-    out.length(),
-    self.frame_samples(),
-    offset,
-    stride,
-    "Decoder::decode_f64",
+  self.decode_f64_slice(
+    frame,
+    0,
+    frame.length(),
+    out,
+    out_offset=offset,
+    stride~,
   )
-  let status = self.decode_core(Some(frame), 0, frame.length())
-  self.store_f64(out, offset, stride)
-  self.complete()
-  status
 }
 
 ///|
@@ -415,9 +457,37 @@ pub fn Decoder::decode_plc_s16(
   out : FixedArray[Int32],
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
-) -> DecodeStatus {
+) -> DecodeStatus raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    offset,
+    stride,
+    "Decoder::decode_plc_s16",
+  )
   self.synthesize(None, 0)
   self.store_s16(out, offset, stride)
+  self.complete()
+  PlcConcealed
+}
+
+///|
+/// Synthesize one concealed frame via LC3 Packet Loss Concealment (S24 output).
+pub fn Decoder::decode_plc_s24(
+  self : Decoder,
+  out : FixedArray[Int32],
+  offset~ : Int32 = 0,
+  stride~ : Int32 = 1,
+) -> DecodeStatus raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    offset,
+    stride,
+    "Decoder::decode_plc_s24",
+  )
+  self.synthesize(None, 0)
+  self.store_s24(out, offset, stride)
   self.complete()
   PlcConcealed
 }
@@ -429,7 +499,14 @@ pub fn Decoder::decode_plc_f64(
   out : FixedArray[Double],
   offset~ : Int32 = 0,
   stride~ : Int32 = 1,
-) -> DecodeStatus {
+) -> DecodeStatus raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    offset,
+    stride,
+    "Decoder::decode_plc_f64",
+  )
   self.synthesize(None, 0)
   self.store_f64(out, offset, stride)
   self.complete()
@@ -438,7 +515,7 @@ pub fn Decoder::decode_plc_f64(
 
 ///|
 /// Multi-channel interleaved LC3 decoder (1 to 8 channels).
-pub struct MultiChannelDecoder {
+struct MultiChannelDecoder {
   channels : Int32
   decoders : FixedArray[Decoder]
 }
@@ -483,6 +560,30 @@ pub fn MultiChannelDecoder::delay_samples(self : MultiChannelDecoder) -> Int32 {
 }
 
 ///|
+/// Coded stream sample rate configured for this multi-channel decoder.
+pub fn MultiChannelDecoder::sample_rate(
+  self : MultiChannelDecoder,
+) -> SampleRate {
+  self.decoders[0].sample_rate()
+}
+
+///|
+/// Output PCM sample rate (equals `sample_rate()` unless upsampling is active).
+pub fn MultiChannelDecoder::pcm_sample_rate(
+  self : MultiChannelDecoder,
+) -> SampleRate {
+  self.decoders[0].pcm_sample_rate()
+}
+
+///|
+/// Frame duration configured for this multi-channel decoder.
+pub fn MultiChannelDecoder::frame_duration(
+  self : MultiChannelDecoder,
+) -> FrameDuration {
+  self.decoders[0].frame_duration()
+}
+
+///|
 /// Decode a concatenated multi-channel frame block into interleaved S16 PCM.
 /// Returns the count of channels that fell back to PLC.
 pub fn MultiChannelDecoder::decode_block_s16(
@@ -521,4 +622,158 @@ pub fn MultiChannelDecoder::decode_block_s16(
     off += fbytes
   }
   plc_count
+}
+
+///|
+/// Decode a concatenated multi-channel frame block into interleaved S24 PCM.
+/// Returns the count of channels that fell back to PLC.
+pub fn MultiChannelDecoder::decode_block_s24(
+  self : MultiChannelDecoder,
+  block : Bytes,
+  out : FixedArray[Int32],
+) -> Int32 raise Lc3Error {
+  let block_bytes = block.length()
+  if block_bytes < self.channels * LC3_MIN_FRAME_BYTES ||
+    block_bytes > self.channels * LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(block_bytes)
+  }
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelDecoder::decode_block_s24",
+  )
+  let mut off = 0
+  let mut plc_count = 0
+  for ich = 0; ich < self.channels; ich = ich + 1 {
+    let fbytes = block_bytes / self.channels +
+      (if ich < block_bytes % self.channels { 1 } else { 0 })
+    let st = self.decoders[ich].decode_s24_slice(
+      block,
+      off,
+      fbytes,
+      out,
+      out_offset=ich,
+      stride=self.channels,
+    )
+    if st == PlcConcealed {
+      plc_count += 1
+    }
+    off += fbytes
+  }
+  plc_count
+}
+
+///|
+/// Decode a concatenated multi-channel frame block into interleaved normalized float PCM.
+/// Returns the count of channels that fell back to PLC.
+pub fn MultiChannelDecoder::decode_block_f64(
+  self : MultiChannelDecoder,
+  block : Bytes,
+  out : FixedArray[Double],
+) -> Int32 raise Lc3Error {
+  let block_bytes = block.length()
+  if block_bytes < self.channels * LC3_MIN_FRAME_BYTES ||
+    block_bytes > self.channels * LC3_MAX_FRAME_BYTES {
+    raise InvalidFrameBytes(block_bytes)
+  }
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelDecoder::decode_block_f64",
+  )
+  let mut off = 0
+  let mut plc_count = 0
+  for ich = 0; ich < self.channels; ich = ich + 1 {
+    let fbytes = block_bytes / self.channels +
+      (if ich < block_bytes % self.channels { 1 } else { 0 })
+    let st = self.decoders[ich].decode_f64_slice(
+      block,
+      off,
+      fbytes,
+      out,
+      out_offset=ich,
+      stride=self.channels,
+    )
+    if st == PlcConcealed {
+      plc_count += 1
+    }
+    off += fbytes
+  }
+  plc_count
+}
+
+///|
+/// Synthesize one concealed multi-channel frame block via PLC into interleaved S16 PCM.
+/// Returns `channels()` (the number of concealed channels).
+pub fn MultiChannelDecoder::decode_plc_block_s16(
+  self : MultiChannelDecoder,
+  out : FixedArray[Int32],
+) -> Int32 raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelDecoder::decode_plc_block_s16",
+  )
+  for ich = 0; ich < self.channels; ich = ich + 1 {
+    let _ = self.decoders[ich].decode_plc_s16(
+      out,
+      offset=ich,
+      stride=self.channels,
+    )
+  }
+  self.channels
+}
+
+///|
+/// Synthesize one concealed multi-channel frame block via PLC into interleaved S24 PCM.
+/// Returns `channels()` (the number of concealed channels).
+pub fn MultiChannelDecoder::decode_plc_block_s24(
+  self : MultiChannelDecoder,
+  out : FixedArray[Int32],
+) -> Int32 raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelDecoder::decode_plc_block_s24",
+  )
+  for ich = 0; ich < self.channels; ich = ich + 1 {
+    let _ = self.decoders[ich].decode_plc_s24(
+      out,
+      offset=ich,
+      stride=self.channels,
+    )
+  }
+  self.channels
+}
+
+///|
+/// Synthesize one concealed multi-channel frame block via PLC into interleaved normalized float PCM.
+/// Returns `channels()` (the number of concealed channels).
+pub fn MultiChannelDecoder::decode_plc_block_f64(
+  self : MultiChannelDecoder,
+  out : FixedArray[Double],
+) -> Int32 raise Lc3Error {
+  check_pcm_bounds(
+    out.length(),
+    self.frame_samples(),
+    self.channels - 1,
+    self.channels,
+    "MultiChannelDecoder::decode_plc_block_f64",
+  )
+  for ich = 0; ich < self.channels; ich = ich + 1 {
+    let _ = self.decoders[ich].decode_plc_f64(
+      out,
+      offset=ich,
+      stride=self.channels,
+    )
+  }
+  self.channels
 }

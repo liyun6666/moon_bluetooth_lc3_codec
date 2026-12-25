@@ -151,12 +151,13 @@ pub fn lc3_demo_decode_with_plc(
     state.out_dt_us = hdr.frame_duration.to_us()
     state.out_frames = lc3.frames.length()
     let ch = hdr.channels
-    let decs : Array[@lc3.Decoder] = []
-    for _c = 0; _c < ch; _c = _c + 1 {
-      decs.push(@lc3.Decoder::new(hdr.frame_duration, hdr.sample_rate))
-    }
-    let frame_s = decs[0].frame_samples()
-    let delay_s = decs[0].delay_samples()
+    let mdec = @lc3.MultiChannelDecoder::new(
+      hdr.frame_duration,
+      hdr.sample_rate,
+      ch,
+    )
+    let frame_s = mdec.frame_samples()
+    let delay_s = mdec.delay_samples()
     let pcm_samples = hdr.total_samples
     if pcm_samples < 0 ||
       pcm_samples > 2147483647 - delay_s ||
@@ -175,29 +176,9 @@ pub fn lc3_demo_decode_with_plc(
         f >= drop_start &&
         f - drop_start < drop_count
       if f < lc3.frames.length() && lc3.frames[f].length() > 0 && !dropped {
-        let block = lc3.frames[f]
-        let blen = block.length()
-        let mut off = 0
-        for c = 0; c < ch; c = c + 1 {
-          let fb = blen / ch + (if c < blen % ch { 1 } else { 0 })
-          let st = decs[c].decode_s16_slice(
-            block,
-            off,
-            fb,
-            frame_pcm,
-            out_offset=c,
-            stride=ch,
-          )
-          if st == PlcConcealed {
-            plc_cnt += 1
-          }
-          off += fb
-        }
+        plc_cnt += mdec.decode_block_s16(lc3.frames[f], frame_pcm)
       } else {
-        for c = 0; c < ch; c = c + 1 {
-          let _ = decs[c].decode_plc_s16(frame_pcm, offset=c, stride=ch)
-          plc_cnt += 1
-        }
+        plc_cnt += mdec.decode_plc_block_s16(frame_pcm)
       }
       let pcm_off = if f > 0 { 0 } else { encode_samples - pcm_samples }
       let avail = frame_s - pcm_off

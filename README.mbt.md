@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `js`, and `native` targets.
 
-## Features (`0.2.4`)
+## Features (`0.2.5`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -13,16 +13,16 @@ Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communica
   - TNS sub-divided normalized autocorrelation, Levinson-Durbin LPC recursion, low-bitrate weighting, reflection coefficient quantization, and forward lattice filtering (`tns.mbt`)
   - LTPF 50 Hz high-pass biquad, 12.8/6.4 kHz resampling, pitch correlation search, fractional-delay pitch refinement, and activation hysteresis (`ltpf.mbt`)
   - Spectral global gain rate-control loop (`estimate_gain`, `compute_nbits`, `adjust_gain`), residual/LSB encoding, and comfort noise estimation (`spec.mbt`)
-  - Single-channel `Encoder` (S16/S24/Float64, `disable_ltpf`, `sr_pcm >= sr` downsampling) and 1-8 channel `MultiChannelEncoder` (`encoder.mbt`)
+  - Single-channel `Encoder` and 1-8 channel `MultiChannelEncoder` (S16/S24/Float64, `disable_ltpf`, `sr_pcm >= sr` downsampling; `encoder.mbt`)
 - **Complete LC3 Decoder Pipeline**:
   - Dual-end bitstream reader & 24-bit arithmetic range decoder (`bits.mbt`)
   - Context-adaptive spectral decoding, residual & LSB refinement, and comfort noise filling (`spec.mbt`)
   - TNS all-pole lattice synthesis (`tns.mbt`), SNS MPVQ de-enumeration & inverse DCT-16 shaping (`sns.mbt`)
   - Mixed-radix FFT (`5 * 3^n3 * 2^n2`) & IMDCT overlap-add with upsampling (`mdct.mbt`)
   - LTPF fractional-delay postfilter (`ltpf.mbt`) and PLC packet loss concealment (`plc.mbt`)
-  - Single-channel `Decoder` (S16/S24/Float64) and 1-8 channel `MultiChannelDecoder` (`decoder.mbt`)
+  - Single-channel `Decoder` and 1-8 channel `MultiChannelDecoder` (S16/S24/Float64, slice decoding, single-frame & block-level PLC; `decoder.mbt`)
 - **Containers, CLI, Benchmarks & Browser Wasm-GC Playground**:
-  - Standard `.lc3` (`0xCC1C`) container reader & writer with delay compensation (`lc3bin.mbt`)
+  - Standard `.lc3` (`0xCC1C`) container reader & writer with delay compensation and symmetric `WAV <-> .lc3` transcoding (`Lc3File::from_wav`, `Lc3File::decode_to_wav`; `lc3bin.mbt`)
   - Canonical 16-bit PCM RIFF/WAVE encoder & parser (`wav.mbt`)
   - End-to-end demo (`cmd/main`), multi-target benchmark (`cmd/bench`, `BENCHMARK.md`), and client-side Wasm-GC WebAudio playground (`cmd/wasm_demo`, `docs/index.html`)
 - **Supported Parameters**: 8/16/24/32/48 kHz (upsampling on decode, downsampling on encode), 7.5/10 ms (LC3) + 2.5/5 ms (LC3plus non-HR), 1-8 interleaved channels, 20-400 bytes/frame.
@@ -50,20 +50,14 @@ test "encode, decode, and conceal LC3 frame" {
 }
 ```
 
-Encode PCM into a standard `.lc3` binary container and decode back to WAV:
+Encode a WAV buffer into a standard `.lc3` binary container and decode back to WAV:
 
 ```moonbit nocheck
 ///|
-fn transcode_roundtrip(
-  pcm : FixedArray[Int32],
+fn transcode_wav_roundtrip(
+  wav_in : Bytes,
 ) -> Bytes raise @moon_bluetooth_lc3_codec.Lc3Error {
-  let lc3 = @moon_bluetooth_lc3_codec.Lc3File::from_pcm_s16(
-    Dt10m,
-    Sr16k,
-    32000,
-    1,
-    pcm,
-  )
+  let lc3 = @moon_bluetooth_lc3_codec.Lc3File::from_wav(wav_in, Dt10m, 32000)
   let parsed = @moon_bluetooth_lc3_codec.Lc3File::parse(lc3.to_bytes())
   parsed.decode_to_wav()
 }
@@ -76,19 +70,19 @@ moon run cmd/main                                    # End-to-end encode/decode/
 moon run cmd/bench --release                         # 6-profile multi-target benchmark
 moon build cmd/wasm_demo --target wasm-gc --release  # 290 KB Wasm-GC, 0 host imports
 moon check --deny-warn
-moon test --target wasm-gc
-moon test --target js
-moon test --target native
+moon info
+moon test --target wasm-gc --deny-warn
+moon test --target js --deny-warn
+moon test --target native --deny-warn
 ```
 
-### Bidirectional Interoperability Against `google/liblc3`
+### Bidirectional Interoperability Against `google/liblc3` (102 Tests)
 
-- **Decoder differential suite (`differential_test.mbt`)**: 11 streams encoded by `elc3` and decoded by `dlc3` (8-48 kHz, 7.5/10 ms, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 11 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
-- **Encoder interoperability suite (`interop_test.mbt`)**: 13 standard `7.5/10 ms` scenarios cross-validated against `elc3`/`dlc3` (0 decode errors, 11/13 byte-for-byte identical, remaining 2 within 0.01 dB SNR).
-- **LC3plus non-HR interoperability suite (`interop_lc3plus_test.mbt`)**: 16 `2.5/5 ms` scenarios cross-validated against `elc3`/`dlc3` (0 decode errors, 11/16 byte-for-byte identical; remaining 4 `f0` diffs avoid an upstream `liblc3` `rm / sqrt(e0 * 0.0) = +inf` quirk).
-- **Safety & fuzzing (`edge_cases_test.mbt`)**: `offset`/`stride`/overflow guards before state mutation (non-raising `decode_plc_*` signatures preserved), 20 `(dt, sr)` configs, malformed/random frame fuzzing, and 640-frame strided sentinel fuzzing (**92/92** tests on `wasm-gc`, `js`, and `native`).
+- **Decoder differential suites (`differential_test.mbt`, `differential_lc3plus_test.mbt`)**: 20 streams (`11` standard `7.5/10 ms` + `9` LC3plus non-HR `2.5/5 ms`) encoded by `elc3` and decoded by `dlc3` / `lc3_decode` PLC oracle (8-48 kHz, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 20 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
+- **Encoder interoperability suites (`interop_test.mbt`, `interop_lc3plus_test.mbt`)**: 29 scenarios (`13` standard `7.5/10 ms` + `16` LC3plus non-HR `2.5/5 ms`) cross-validated against `elc3`/`dlc3` (0 decode errors, 22/29 byte-for-byte identical; 4 `2.5/5 ms` `f0` diffs avoid an upstream `liblc3` `rm / sqrt(e0 * 0.0) = +inf` quirk).
+- **Safety & fuzzing (`edge_cases_test.mbt`)**: `offset`/`stride`/overflow/EOF guards before state mutation across all encode, decode, and PLC methods, 20 `(dt, sr)` configs, malformed/random frame fuzzing, and 640-frame strided sentinel fuzzing (**102/102** tests on `wasm-gc`, `js`, and `native`).
 
-### Performance Summary (`0.2.2`, Node v22.20.0, i7-13650HX)
+### Performance Summary (Measured at `0.2.2` Baseline, Node v22.20.0, i7-13650HX)
 
 See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimization details, and same-session C `google/liblc3` comparison (5-run median for `wasm-gc`/`js`, 7-run median for C `-O2`):
 
@@ -104,7 +98,7 @@ See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimi
 ## Scope Boundaries & Release Notes
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
-- **CI History Note**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.2.2`.
+- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.2.5`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository.
 
 ## References & Attribution
 

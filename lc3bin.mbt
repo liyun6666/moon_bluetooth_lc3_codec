@@ -126,6 +126,9 @@ pub fn Lc3File::parse(data : Bytes) -> Lc3File raise Lc3Error {
     frames.push(slice)
     pos += nbytes
   }
+  if pos != data.length() {
+    raise InvalidContainer("Truncated LC3 frame header at EOF")
+  }
   let header : Lc3Header = {
     frame_duration,
     sample_rate,
@@ -136,8 +139,6 @@ pub fn Lc3File::parse(data : Bytes) -> Lc3File raise Lc3Error {
   }
   { header, frames, }
 }
-
-///|
 
 ///|
 /// Encode interleaved S16 PCM samples into an in-memory `.lc3` container.
@@ -211,6 +212,33 @@ pub fn Lc3File::from_pcm_s16(
     hrmode: false,
   }
   { header, frames, }
+}
+
+///|
+/// Encode a standard 16-bit PCM RIFF/WAVE byte buffer into an `Lc3File` container.
+///
+/// `sr` optionally specifies a lower coded sample rate (`sr <= input_wav_sr`)
+/// to enable encoder downsampling; when omitted, the WAV sample rate is used directly.
+pub fn Lc3File::from_wav(
+  wav_bytes : Bytes,
+  dt : FrameDuration,
+  bitrate : Int32,
+  sr? : SampleRate,
+) -> Lc3File raise Lc3Error {
+  let wav = parse_wav_s16(wav_bytes)
+  let in_sr = SampleRate::from_hz(wav.sample_rate)
+  let target_sr = match sr {
+    Some(s) => s
+    None => in_sr
+  }
+  Lc3File::from_pcm_s16(
+    dt,
+    target_sr,
+    bitrate,
+    wav.channels,
+    wav.samples,
+    sr_pcm=in_sr,
+  )
 }
 
 ///|
