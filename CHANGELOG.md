@@ -2,6 +2,11 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.3.1` - 2026-12-26
+
+### Fixed
+- `.github/workflows/ci.yml`: Added `moon update` step before `moon check --deny-warn` on fresh GitHub Actions runners so the `moonbitlang/x` CLI filesystem dependency resolves cleanly in CI. No library API or codec behavior changes from `0.3.0`.
+
 ## `0.3.0` - 2026-12-26
 
 ### Added

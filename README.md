@@ -1,7 +1,7 @@
 # moon_bluetooth_lc3_codec
 
 [![CI](https://github.com/liyun6666/moon_bluetooth_lc3_codec/actions/workflows/ci.yml/badge.svg)](https://github.com/liyun6666/moon_bluetooth_lc3_codec/actions/workflows/ci.yml)
-[![Mooncakes](https://img.shields.io/badge/mooncakes.io-v0.3.0-1d5bbf)](https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec)
+[![Mooncakes](https://img.shields.io/badge/mooncakes.io-v0.3.1-1d5bbf)](https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec)
 [![Live Wasm-GC Workbench](https://img.shields.io/badge/Live_Demo-Wasm--GC_Workbench-157347)](https://liyun6666.github.io/moon_bluetooth_lc3_codec/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-slate)](LICENSE)
 
@@ -49,7 +49,7 @@ flowchart LR
   LTPF --> PCMOut
 ```
 
-## Features (`0.3.0`)
+## Features (`0.3.1`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -184,7 +184,7 @@ Note: Switching `ltpf_dot` in `ltpf.mbt` from `Int64` to exact IEEE-754 `Double`
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
 - **CI & Package History Notes**:
-  - Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.0` (`111/111` tests across `wasm-gc`/`wasm`/`js`/`native`, `--deny-warn`, `.mbti` check, `actions/checkout@v7`).
+  - Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.1` (`111/111` tests across `wasm-gc`/`wasm`/`js`/`native`, `--deny-warn`, `.mbti` check, `actions/checkout@v7`).
   - Earlier Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are historical pre-rename snapshots of this single GitHub repository (`liyun6666/moon_bluetooth_lc3_codec`) and have been marked deprecated on Mooncakes.
 
 ## Documentation

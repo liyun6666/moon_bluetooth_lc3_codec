@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `wasm`, `js`, and `native` targets.
 
-## Features (`0.3.0`)
+## Features (`0.3.1`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -103,7 +103,7 @@ See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimi
 ## Scope Boundaries & Release Notes
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
-- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.0`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository and have been marked deprecated.
+- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.1`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository and have been marked deprecated.
 
 ## References & Attribution
 

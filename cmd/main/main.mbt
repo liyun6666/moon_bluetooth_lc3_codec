@@ -175,7 +175,7 @@ fn read_wav_as_f64(
 ///|
 fn print_usage() -> Unit {
   println(
-    "moon_bluetooth_lc3_codec 0.3.0 — Bluetooth LE Audio LC3 CLI Toolkit",
+    "moon_bluetooth_lc3_codec 0.3.1 — Bluetooth LE Audio LC3 CLI Toolkit",
   )
   println("")
   println("Usage:")
@@ -680,7 +680,7 @@ fn run_self_demo() -> Int32 {
       hdr.sample_rate,
     )
     println("================================================================")
-    println("  moon_bluetooth_lc3_codec 0.3.0 — Production Codec Self-Check")
+    println("  moon_bluetooth_lc3_codec 0.3.1 — Production Codec Self-Check")
     println("================================================================")
     println(
       "[1] google/liblc3 decode & probe : \{hdr.sample_rate.to_hz()} Hz | \{hdr.frame_duration.to_us()} us | \{hdr.bitrate} bps | \{ref_lc3.frames.length()} frames",

@@ -4,7 +4,7 @@
 `moon_bluetooth_lc3_codec`（模块名：`liyun6666/moon_bluetooth_lc3_codec`）
 
 ## 2. 项目简介
-`moon_bluetooth_lc3_codec` 是面向 **Bluetooth SIG LC3 v1.0** 与 **ETSI TS 103 634**（非高分辨率模式）标准的纯 MoonBit 音频编解码库与工具集，核心库零外部依赖、零 C/FFI 运行时依赖，可直接编译运行于 `wasm-gc`、`wasm`、`js` 与 `native` 四端。项目现已完成 `0.3.0` 生产化闭环：完整实现 LC3 / LC3plus（非高分辨率模式）编解码器、单/多声道块级 PLC 丢包隐藏、任意分块与动态变码率流式编解码（`StreamEncoder`/`StreamDecoder`）、任意采样率窗 sinc 多相重采样（直接支持 `44.1 kHz` 等非标准率 16/24/32f/64f `.wav` <-> `.lc3` 转码）、免合成帧头解剖器（`probe_frame`）、真实磁盘文件 CLI 工具（`encode`/`decode`/`info`/`verify`）、Node/浏览器 ES Module SDK（`docs/lc3.mjs`）及在线 Wasm-GC 工作台（<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>）。
+`moon_bluetooth_lc3_codec` 是面向 **Bluetooth SIG LC3 v1.0** 与 **ETSI TS 103 634**（非高分辨率模式）标准的纯 MoonBit 音频编解码库与工具集，核心库零外部依赖、零 C/FFI 运行时依赖，可直接编译运行于 `wasm-gc`、`wasm`、`js` 与 `native` 四端。项目现已完成 `0.3.1` 生产化闭环：完整实现 LC3 / LC3plus（非高分辨率模式）编解码器、单/多声道块级 PLC 丢包隐藏、任意分块与动态变码率流式编解码（`StreamEncoder`/`StreamDecoder`）、任意采样率窗 sinc 多相重采样（直接支持 `44.1 kHz` 等非标准率 16/24/32f/64f `.wav` <-> `.lc3` 转码）、免合成帧头解剖器（`probe_frame`）、真实磁盘文件 CLI 工具（`encode`/`decode`/`info`/`verify`）、Node/浏览器 ES Module SDK（`docs/lc3.mjs`）及在线 Wasm-GC 工作台（<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>）。
 
 ## 3. 项目方向与通用性说明
 - **项目方向**：基础工具库 / 多媒体编解码底层组件。
@@ -44,6 +44,6 @@
 
 ## 8. GitHub 仓库链接
 - **仓库地址**：<https://github.com/liyun6666/moon_bluetooth_lc3_codec>
-- **Mooncakes 包**：<https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec>（`v0.3.0`；早期改名前快照 `moon_lc3@0.1.0` 与 `bluetooth_lc3_codec@0.1.0` 已在 Mooncakes 标记 deprecated；`v0.2.0` 标签 CI 已由后续版本修复替代）
+- **Mooncakes 包**：<https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec>（`v0.3.1`；早期改名前快照 `moon_lc3@0.1.0` 与 `bluetooth_lc3_codec@0.1.0` 已在 Mooncakes 标记 deprecated；`v0.2.0` 标签 CI 已由后续版本修复替代）
 - **在线演示**：<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>
 - **提交记录**：按子系统拆分的有效工程提交序列，每次均通过 `moon check` 与对应测试（涵盖帧几何、规范查表、双端比特流编解码、频谱/TNS/SNS/MDCT/LTPF 编解码、PLC、容器读写、双向 `liblc3` 对拍、CLI/基准/Wasm-GC 演示、CI、完整 Apache-2.0 合规与文档）。
