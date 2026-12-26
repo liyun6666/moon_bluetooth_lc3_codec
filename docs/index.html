@@ -1045,9 +1045,29 @@
       const statusTxt = f.dropped
         ? "SIMULATED PACKET LOSS -> Decoder bypassed frame bytes and synthesized via LC3 PLC (plc.mbt)"
         : "VALID BITSTREAM FRAME -> Decoded via arithmetic + side-info reader (bits.mbt)";
+      let probeLine = "";
+      if (api && api.lc3_demo_probe_frame) {
+        const fb = api.lc3_demo_probe_frame(f.idx, 0);
+        if (fb > 0) {
+          const bwNames = ["NB (4 kHz)", "WB (8 kHz)", "SSWB (12 kHz)", "SWB (16 kHz)", "FB (20 kHz)"];
+          const bwStr = bwNames[api.lc3_demo_probe_get_bw()] || "FB";
+          const gIdx = api.lc3_demo_probe_get_gain();
+          const nq = api.lc3_demo_probe_get_nq();
+          const tns0 = api.lc3_demo_probe_get_tns_ord0();
+          const lsb = api.lc3_demo_probe_get_lsb() !== 0;
+          const pp = api.lc3_demo_probe_get_pitch_present() !== 0;
+          const la = api.lc3_demo_probe_get_ltpf_active() !== 0;
+          const f0 = (api.lc3_demo_probe_get_pitch_hz_x100() / 100).toFixed(2);
+          const lf = api.lc3_demo_probe_get_sns_lf();
+          const hf = api.lc3_demo_probe_get_sns_hf();
+          const pitchTxt = pp ? `F0=${f0} Hz (LTPF ${la ? "ACTIVE" : "inactive"})` : "unvoiced (no pitch)";
+          probeLine = `[Dissected Side-Info (ch0)] BW=${bwStr} | global_gain=${gIdx} | nq_tuples=${nq} | TNS_ord=${tns0} | SNS_cb=(${lf},${hf}) | LSB=${lsb} | ${pitchTxt}\n`;
+        }
+      }
       $("hexBox").textContent =
         `[0xCC1C Header @ 0..${hdrSize - 1}] ${hdrHex}\n` +
         `[Frame #${f.idx} @ byte ${f.offset}..${f.offset + f.len - 1} (${f.len} bytes)] ${statusTxt}\n` +
+        probeLine +
         toHex(payload);
     }
 

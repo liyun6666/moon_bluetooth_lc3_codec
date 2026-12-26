@@ -67,7 +67,7 @@ fn run_profile(
 fn main {
   let nframes = 200
   println(
-    "moon_bluetooth_lc3_codec 0.2.8 benchmark (\{nframes} frames/profile)",
+    "moon_bluetooth_lc3_codec 0.3.0 benchmark (\{nframes} frames/profile)",
   )
   try {
     let mut total = 0

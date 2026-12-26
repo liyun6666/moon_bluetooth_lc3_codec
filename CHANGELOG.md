@@ -2,6 +2,20 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.3.0` - 2026-12-26
+
+### Added
+- **Arbitrary-Sample-Rate Windowed-Sinc Polyphase Resampler (`resample.mbt`, `lc3bin.mbt`)**:
+  - Added 512-phase 4-term Blackman-Harris windowed-sinc polyphase resamplers (`resample_pcm_f64`, `resample_pcm_s16`, `resample_pcm_s24`, `nearest_lc3_sample_rate`) achieving `> 75 dB` passband SNR on `44.1 kHz <-> 48 kHz` stereo and `> 60 dB` anti-alias stopband rejection.
+  - Added `Lc3File::from_wav_auto` and `Lc3File::decode_to_wav_rate` so standard consumer/CD-rate WAV files (`44.1 kHz`, `22.05 kHz`, `11.025 kHz`, `88.2 kHz`, `96 kHz`) transcode directly to and from `.lc3` across 16-bit PCM, 24-bit PCM, and 32-bit IEEE float.
+- **Arbitrary-Chunk Streaming Push/Pull Codec (`stream.mbt`)**:
+  - Added opaque `StreamEncoder` (`push_s16`, `push_s24`, `push_f64`, `flush`, `set_bitrate` live ABR switching) and `StreamDecoder` (`push_frame_*`, `push_plc_*`, automatic leading `delay_samples()` stripping and exact `total_samples` trimming) for 128-sample WebAudio `AudioWorklet` blocks, microphone callbacks, and VoIP/WebRTC packet streams (verified bit-identical to `Lc3File`).
+- **Zero-Synthesis Bitstream Frame Dissector (`inspect.mbt`)**:
+  - Added `FrameSideInfo` and `probe_frame` to extract signalled bandwidth (`NB..FB`), Nyquist Hz, global gain index, LSB mode, last non-zero MDCT tuple, TNS filter orders, SNS codebook indices, and LTPF voiced pitch frequency in Hz (`51200 / pitch_raw`) directly from raw LC3 frames without running IMDCT/LTPF synthesis.
+- **Production Filesystem CLI Toolkit (`cmd/main`) & Reusable JS/Wasm SDK (`docs/lc3.mjs`)**:
+  - Upgraded `cmd/main` into a full file-I/O CLI tool (`encode`, `decode`, `info`, `verify`, `demo`) reading/writing real `.wav` and `.lc3` files on disk (cross-verified on disk with C `google/liblc3` `dlc3 -b 24`; root codec package remains zero-dependency pure `moonbitlang/core`).
+  - Added zero-dependency Node.js & browser ES Module SDK `docs/lc3.mjs` (`Lc3Codec.{load, encodeWav, decodeLc3ToWav, inspectLc3}`) with 32-bit bulk byte transfer, plus per-frame side-info display in `docs/index.html` (**111/111** tests passing across `wasm-gc`, `wasm`, `js`, and `native`).
+
 ## `0.2.8` - 2026-12-26
 
 ### Added & Improved

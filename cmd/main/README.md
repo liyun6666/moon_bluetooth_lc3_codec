@@ -1,13 +1,29 @@
-# `cmd/main` — End-to-End LC3 Codec CLI Demo
+# `cmd/main` — Production LC3 CLI Encoder, Decoder, Bitstream Dissector & Verifier
 
-Runnable command-line demonstration for `liyun6666/moon_bluetooth_lc3_codec`:
+Command-line toolkit for `liyun6666/moon_bluetooth_lc3_codec` supporting real filesystem `.wav` and `.lc3` (`0xCC1C`) I/O across `16`-bit PCM, `24`-bit PCM, `32/64`-bit IEEE float, and **any positive sample rate** (including `44.1 kHz`, `22.05 kHz`, `96 kHz` via automatic Blackman-Harris windowed-sinc resampling).
 
-1. Decodes an embedded real `google/liblc3` (`elc3`) 16 kHz / 10 ms / 32 kbps `.lc3` stream.
-2. Runs a pure-MoonBit `WAV -> .lc3 -> WAV` transcode roundtrip (`Lc3File::from_wav` / `Lc3File::decode_to_wav`) and prints compression ratio and SNR.
-3. Simulates two consecutive dropped packets to demonstrate `Decoder::decode_plc_s16` concealment and recovery.
-4. Demonstrates 2-channel stereo 48 kHz / 5 ms (LC3plus non-HR) `MultiChannelEncoder` / `MultiChannelDecoder` block encoding, decoding, and `decode_plc_block_s16` packet loss concealment.
-5. Transcodes a 24-bit PCM WAV (`encode_wav_s24`) via `Lc3File::from_wav` into both 24-bit PCM WAV (`decode_to_wav_s24`) and 32-bit IEEE float WAV (`decode_to_wav_f32`).
+## Commands
 
 ```bash
+# Encode any .wav file (16/24/32f/64f, 44.1 kHz / 48 kHz / 16 kHz / etc.) to standard .lc3
+moon run cmd/main -- encode input.wav output.lc3 -b 64000 -m 10
+
+# Decode any .lc3 file (including google/liblc3 elc3 files) to 16-bit, 24-bit, or 32f .wav
+moon run cmd/main -- decode output.lc3 decoded_24.wav -b 24 -r 44100 --drop 10:3
+
+# Inspect .lc3 container header, per-frame bandwidth histogram, quantizer gain, and voiced LTPF F0 Hz
+moon run cmd/main -- info output.lc3
+
+# Measure end-to-end compression ratio, SNR (dB), and RMS/Max error on a .wav file
+moon run cmd/main -- verify input.wav -b 64000 -m 10
+
+# Run built-in self-verification suite (default when invoked without arguments)
 moon run cmd/main
+```
+
+Build a standalone native binary:
+
+```bash
+moon build cmd/main --target native --release
+# Binary: _build/native/release/build/cmd/main/main.exe
 ```

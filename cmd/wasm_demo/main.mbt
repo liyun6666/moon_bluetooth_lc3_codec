@@ -24,6 +24,7 @@ priv struct DemoState {
   mut channels : Int32
   in_pcm : Array[Int32]
   in_lc3 : Array[Byte]
+  in_wav : Array[Byte]
   mut last_drop_start : Int32
   mut last_drop_count : Int32
   mut out_lc3 : Bytes
@@ -35,6 +36,17 @@ priv struct DemoState {
   mut out_dt_us : Int32
   mut out_frames : Int32
   mut out_plc : Int32
+  mut probe_bw : Int32
+  mut probe_nyquist : Int32
+  mut probe_gain : Int32
+  mut probe_lsb : Int32
+  mut probe_nq : Int32
+  mut probe_tns_ord0 : Int32
+  mut probe_pitch_present : Int32
+  mut probe_ltpf_active : Int32
+  mut probe_pitch_hz_x100 : Int32
+  mut probe_sns_lf : Int32
+  mut probe_sns_hf : Int32
 }
 
 ///|
@@ -45,6 +57,7 @@ let state : DemoState = {
   channels: 1,
   in_pcm: [],
   in_lc3: [],
+  in_wav: [],
   last_drop_start: 0,
   last_drop_count: 0,
   out_lc3: Bytes::make(0, b'\x00'),
@@ -56,6 +69,17 @@ let state : DemoState = {
   out_dt_us: 0,
   out_frames: 0,
   out_plc: 0,
+  probe_bw: 0,
+  probe_nyquist: 0,
+  probe_gain: 0,
+  probe_lsb: 0,
+  probe_nq: 0,
+  probe_tns_ord0: 0,
+  probe_pitch_present: 0,
+  probe_ltpf_active: 0,
+  probe_pitch_hz_x100: 0,
+  probe_sns_lf: 0,
+  probe_sns_hf: 0,
 }
 
 ///|
@@ -397,6 +421,290 @@ pub fn lc3_demo_get_wav_byte(i : Int32) -> Int32 {
   } else {
     state.out_wav[i].to_int()
   }
+}
+
+///|
+#export_name("lc3_demo_reset_wav_in")
+pub fn lc3_demo_reset_wav_in() -> Unit {
+  state.in_wav.clear()
+}
+
+///|
+#export_name("lc3_demo_push_wav_u32")
+pub fn lc3_demo_push_wav_u32(word : Int32, valid_bytes : Int32) -> Unit {
+  let n = if valid_bytes < 0 {
+    0
+  } else if valid_bytes > 4 {
+    4
+  } else {
+    valid_bytes
+  }
+  for k = 0; k < n; k = k + 1 {
+    state.in_wav.push(((word >> (k * 8)) & 0xFF).to_byte())
+  }
+}
+
+///|
+#export_name("lc3_demo_push_lc3_u32")
+pub fn lc3_demo_push_lc3_u32(word : Int32, valid_bytes : Int32) -> Unit {
+  let n = if valid_bytes < 0 {
+    0
+  } else if valid_bytes > 4 {
+    4
+  } else {
+    valid_bytes
+  }
+  for k = 0; k < n; k = k + 1 {
+    state.in_lc3.push(((word >> (k * 8)) & 0xFF).to_byte())
+  }
+}
+
+///|
+#export_name("lc3_demo_get_lc3_u32")
+pub fn lc3_demo_get_lc3_u32(off : Int32) -> Int32 {
+  let len = state.out_lc3.length()
+  let mut w = 0
+  for k = 0; k < 4; k = k + 1 {
+    if off + k >= 0 && off + k < len {
+      w = w | (state.out_lc3[off + k].to_int() << (k * 8))
+    }
+  }
+  w
+}
+
+///|
+#export_name("lc3_demo_get_wav_u32")
+pub fn lc3_demo_get_wav_u32(off : Int32) -> Int32 {
+  let len = state.out_wav.length()
+  let mut w = 0
+  for k = 0; k < 4; k = k + 1 {
+    if off + k >= 0 && off + k < len {
+      w = w | (state.out_wav[off + k].to_int() << (k * 8))
+    }
+  }
+  w
+}
+
+///|
+#export_name("lc3_demo_encode_wav_auto")
+pub fn lc3_demo_encode_wav_auto(
+  dt_us : Int32,
+  bitrate : Int32,
+  sr_hz_or_zero : Int32,
+) -> Int32 {
+  try {
+    let dt = @lc3.FrameDuration::from_us(dt_us)
+    let wav_raw = Bytes::makei(state.in_wav.length(), fn(i) { state.in_wav[i] })
+    let file = if sr_hz_or_zero > 0 {
+      let target_sr = @lc3.SampleRate::from_hz(sr_hz_or_zero)
+      @lc3.Lc3File::from_wav_auto(wav_raw, dt, bitrate, sr=target_sr)
+    } else {
+      @lc3.Lc3File::from_wav_auto(wav_raw, dt, bitrate)
+    }
+    let raw = file.to_bytes()
+    state.out_lc3 = raw
+    state.in_lc3.clear()
+    for i = 0; i < raw.length(); i = i + 1 {
+      state.in_lc3.push(raw[i])
+    }
+    state.out_sr = file.header.sample_rate.to_hz()
+    state.out_ch = file.header.channels
+    state.out_bitrate = file.header.bitrate
+    state.out_dt_us = file.header.frame_duration.to_us()
+    state.out_frames = file.frames.length()
+    raw.length()
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+#export_name("lc3_demo_build_wav_rate")
+pub fn lc3_demo_build_wav_rate(out_hz : Int32, bit_depth : Int32) -> Int32 {
+  try {
+    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
+    let lc3 = @lc3.Lc3File::parse(raw)
+    let hdr = lc3.header
+    let target_hz = if out_hz > 0 { out_hz } else { hdr.sample_rate.to_hz() }
+    if state.last_drop_count <= 0 {
+      let wav = lc3.decode_to_wav_rate(target_hz, bit_depth~)
+      state.out_wav = wav
+      return wav.length()
+    }
+    let sdec = @lc3.StreamDecoder::new(
+      hdr.frame_duration,
+      hdr.sample_rate,
+      hdr.channels,
+      total_samples=hdr.total_samples,
+    )
+    let chunks : Array[Double] = []
+    let ds = state.last_drop_start
+    let dc = state.last_drop_count
+    for f = 0; f < lc3.frames.length(); f = f + 1 {
+      let dropped = dc > 0 && ds >= 0 && f >= ds && f - ds < dc
+      let blk = if dropped {
+        sdec.push_plc_f64()
+      } else {
+        sdec.push_frame_f64(lc3.frames[f])
+      }
+      for v in blk {
+        chunks.push(v)
+      }
+    }
+    let base_f = FixedArray::from_array(chunks)
+    let final_f = @lc3.resample_pcm_f64(
+      base_f,
+      hdr.channels,
+      hdr.sample_rate.to_hz(),
+      target_hz,
+    )
+    let wav = if bit_depth == 16 {
+      let s16 = FixedArray::makei(final_f.length(), fn(k) {
+        let v = final_f[k] * 32768.0
+        @lc3.sat16(
+          if v >= 0.0 {
+            (v + 0.5).to_int()
+          } else {
+            (v - 0.5).to_int()
+          },
+        )
+      })
+      @lc3.encode_wav_s16(s16, target_hz, hdr.channels)
+    } else if bit_depth == 24 {
+      let s24 = FixedArray::makei(final_f.length(), fn(k) {
+        let v = final_f[k] * 8388608.0
+        @lc3.sat24(
+          if v >= 0.0 {
+            (v + 0.5).to_int()
+          } else {
+            (v - 0.5).to_int()
+          },
+        )
+      })
+      @lc3.encode_wav_s24(s24, target_hz, hdr.channels)
+    } else {
+      @lc3.encode_wav_f32(final_f, target_hz, hdr.channels)
+    }
+    state.out_wav = wav
+    wav.length()
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+#export_name("lc3_demo_probe_frame")
+pub fn lc3_demo_probe_frame(frame_idx : Int32, ch_idx : Int32) -> Int32 {
+  try {
+    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
+    let lc3 = @lc3.Lc3File::parse(raw)
+    let hdr = lc3.header
+    if frame_idx < 0 ||
+      frame_idx >= lc3.frames.length() ||
+      ch_idx < 0 ||
+      ch_idx >= hdr.channels {
+      return -1
+    }
+    let blk = lc3.frames[frame_idx]
+    let mut off = 0
+    for c = 0; c < ch_idx; c = c + 1 {
+      off += blk.length() / hdr.channels +
+        (if c < blk.length() % hdr.channels { 1 } else { 0 })
+    }
+    let fbytes = blk.length() / hdr.channels +
+      (if ch_idx < blk.length() % hdr.channels { 1 } else { 0 })
+    let info = @lc3.probe_frame(
+      blk,
+      hdr.frame_duration,
+      hdr.sample_rate,
+      offset=off,
+      len=fbytes,
+    )
+    state.probe_bw = info.bandwidth.index()
+    state.probe_nyquist = info.nyquist_hz
+    state.probe_gain = info.global_gain_index
+    state.probe_lsb = if info.lsb_mode { 1 } else { 0 }
+    state.probe_nq = info.last_nonzero_tuple
+    state.probe_tns_ord0 = if info.tns_orders.length() > 0 {
+      info.tns_orders[0]
+    } else {
+      0
+    }
+    state.probe_pitch_present = if info.pitch_present { 1 } else { 0 }
+    state.probe_ltpf_active = if info.ltpf_active { 1 } else { 0 }
+    state.probe_pitch_hz_x100 = (info.pitch_hz * 100.0 + 0.5).to_int()
+    state.probe_sns_lf = info.sns_lf_cb
+    state.probe_sns_hf = info.sns_hf_cb
+    info.frame_bytes
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+#export_name("lc3_demo_probe_get_bw")
+pub fn lc3_demo_probe_get_bw() -> Int32 {
+  state.probe_bw
+}
+
+///|
+#export_name("lc3_demo_probe_get_nyquist")
+pub fn lc3_demo_probe_get_nyquist() -> Int32 {
+  state.probe_nyquist
+}
+
+///|
+#export_name("lc3_demo_probe_get_gain")
+pub fn lc3_demo_probe_get_gain() -> Int32 {
+  state.probe_gain
+}
+
+///|
+#export_name("lc3_demo_probe_get_lsb")
+pub fn lc3_demo_probe_get_lsb() -> Int32 {
+  state.probe_lsb
+}
+
+///|
+#export_name("lc3_demo_probe_get_nq")
+pub fn lc3_demo_probe_get_nq() -> Int32 {
+  state.probe_nq
+}
+
+///|
+#export_name("lc3_demo_probe_get_tns_ord0")
+pub fn lc3_demo_probe_get_tns_ord0() -> Int32 {
+  state.probe_tns_ord0
+}
+
+///|
+#export_name("lc3_demo_probe_get_pitch_present")
+pub fn lc3_demo_probe_get_pitch_present() -> Int32 {
+  state.probe_pitch_present
+}
+
+///|
+#export_name("lc3_demo_probe_get_ltpf_active")
+pub fn lc3_demo_probe_get_ltpf_active() -> Int32 {
+  state.probe_ltpf_active
+}
+
+///|
+#export_name("lc3_demo_probe_get_pitch_hz_x100")
+pub fn lc3_demo_probe_get_pitch_hz_x100() -> Int32 {
+  state.probe_pitch_hz_x100
+}
+
+///|
+#export_name("lc3_demo_probe_get_sns_lf")
+pub fn lc3_demo_probe_get_sns_lf() -> Int32 {
+  state.probe_sns_lf
+}
+
+///|
+#export_name("lc3_demo_probe_get_sns_hf")
+pub fn lc3_demo_probe_get_sns_hf() -> Int32 {
+  state.probe_sns_hf
 }
 
 ///|

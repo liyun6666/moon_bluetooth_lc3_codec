@@ -36,11 +36,21 @@ pub fn history_samples(FrameDuration, SampleRate) -> Int32
 
 pub fn mdct_delay_samples(FrameDuration, SampleRate) -> Int32
 
+pub fn nearest_lc3_sample_rate(Int32) -> SampleRate
+
 pub fn parse_wav_f64(Bytes) -> WavF64 raise Lc3Error
 
 pub fn parse_wav_s16(Bytes) -> WavS16 raise Lc3Error
 
 pub fn parse_wav_s24(Bytes) -> WavS24 raise Lc3Error
+
+pub fn probe_frame(Bytes, FrameDuration, SampleRate, offset? : Int32, len? : Int32) -> FrameSideInfo raise Lc3Error
+
+pub fn resample_pcm_f64(FixedArray[Double], Int32, Int32, Int32) -> FixedArray[Double] raise Lc3Error
+
+pub fn resample_pcm_s16(FixedArray[Int32], Int32, Int32, Int32) -> FixedArray[Int32] raise Lc3Error
+
+pub fn resample_pcm_s24(FixedArray[Int32], Int32, Int32, Int32) -> FixedArray[Int32] raise Lc3Error
 
 pub fn resolve_bitrate(FrameDuration, Int32) -> Int32
 
@@ -133,6 +143,25 @@ pub fn FrameDuration::to_us(Self) -> Int32
 pub impl Eq for FrameDuration
 pub impl @debug.Debug for FrameDuration
 
+pub struct FrameSideInfo {
+  frame_bytes : Int32
+  bandwidth : Bandwidth
+  nyquist_hz : Int32
+  global_gain_index : Int32
+  lsb_mode : Bool
+  last_nonzero_tuple : Int32
+  tns_lpc_weighting : Bool
+  tns_orders : FixedArray[Int32]
+  pitch_present : Bool
+  ltpf_active : Bool
+  pitch_index : Int32
+  pitch_hz : Double
+  sns_lf_cb : Int32
+  sns_hf_cb : Int32
+  sns_shape : Int32
+  sns_gain : Int32
+}
+
 pub struct Lc3File {
   header : Lc3Header
   frames : Array[Bytes]
@@ -142,11 +171,13 @@ pub fn Lc3File::decode_pcm_s16(Self, sr_pcm? : SampleRate) -> (FixedArray[Int32]
 pub fn Lc3File::decode_pcm_s24(Self, sr_pcm? : SampleRate) -> (FixedArray[Int32], Int32, Int32) raise Lc3Error
 pub fn Lc3File::decode_to_wav(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
 pub fn Lc3File::decode_to_wav_f32(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
+pub fn Lc3File::decode_to_wav_rate(Self, Int32, bit_depth? : Int32) -> Bytes raise Lc3Error
 pub fn Lc3File::decode_to_wav_s24(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
 pub fn Lc3File::from_pcm_f64(FrameDuration, SampleRate, Int32, Int32, FixedArray[Double], sr_pcm? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::from_pcm_s16(FrameDuration, SampleRate, Int32, Int32, FixedArray[Int32], sr_pcm? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::from_pcm_s24(FrameDuration, SampleRate, Int32, Int32, FixedArray[Int32], sr_pcm? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::from_wav(Bytes, FrameDuration, Int32, sr? : SampleRate) -> Self raise Lc3Error
+pub fn Lc3File::from_wav_auto(Bytes, FrameDuration, Int32, sr? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::parse(Bytes) -> Self raise Lc3Error
 pub fn Lc3File::to_bytes(Self) -> Bytes
 
@@ -206,6 +237,33 @@ pub fn SampleRate::to_hz(Self) -> Int32
 pub fn SampleRate::to_repr(Self) -> @debug.Repr
 pub impl Eq for SampleRate
 pub impl @debug.Debug for SampleRate
+
+type StreamDecoder
+pub fn StreamDecoder::concealed_channels(Self) -> Int32
+pub fn StreamDecoder::decoded_samples(Self) -> Int32
+pub fn StreamDecoder::new(FrameDuration, SampleRate, Int32, sr_pcm? : SampleRate, trim_delay? : Bool, total_samples? : Int32) -> Self raise Lc3Error
+pub fn StreamDecoder::push_frame_f64(Self, Bytes) -> FixedArray[Double] raise Lc3Error
+pub fn StreamDecoder::push_frame_s16(Self, Bytes) -> FixedArray[Int32] raise Lc3Error
+pub fn StreamDecoder::push_frame_s24(Self, Bytes) -> FixedArray[Int32] raise Lc3Error
+pub fn StreamDecoder::push_plc_f64(Self) -> FixedArray[Double] raise Lc3Error
+pub fn StreamDecoder::push_plc_s16(Self) -> FixedArray[Int32] raise Lc3Error
+pub fn StreamDecoder::push_plc_s24(Self) -> FixedArray[Int32] raise Lc3Error
+
+type StreamEncoder
+pub fn StreamEncoder::buffered_samples(Self) -> Int32
+pub fn StreamEncoder::channels(Self) -> Int32
+pub fn StreamEncoder::current_block_bytes(Self) -> Int32
+pub fn StreamEncoder::delay_samples(Self) -> Int32
+pub fn StreamEncoder::flush(Self) -> Array[Bytes] raise Lc3Error
+pub fn StreamEncoder::frame_samples(Self) -> Int32
+pub fn StreamEncoder::header(Self) -> Lc3Header
+pub fn StreamEncoder::new(FrameDuration, SampleRate, Int32, Int32, sr_pcm? : SampleRate) -> Self raise Lc3Error
+pub fn StreamEncoder::push_f64(Self, FixedArray[Double]) -> Array[Bytes] raise Lc3Error
+pub fn StreamEncoder::push_s16(Self, FixedArray[Int32]) -> Array[Bytes] raise Lc3Error
+pub fn StreamEncoder::push_s24(Self, FixedArray[Int32]) -> Array[Bytes] raise Lc3Error
+pub fn StreamEncoder::set_bitrate(Self, Int32) -> Unit
+pub fn StreamEncoder::total_coded_samples(Self) -> Int32
+pub fn StreamEncoder::total_input_samples(Self) -> Int32
 
 pub struct WavF64 {
   sample_rate : Int32

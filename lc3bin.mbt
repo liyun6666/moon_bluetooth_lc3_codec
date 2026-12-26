@@ -422,6 +422,109 @@ pub fn Lc3File::from_wav(
 }
 
 ///|
+/// Encode any RIFF/WAVE buffer (16-bit PCM, 24-bit PCM, or 32/64-bit IEEE float)
+/// at **any positive sample rate** (including `44100 Hz`, `22050 Hz`, `11025 Hz`,
+/// `88200 Hz`, `96000 Hz`, as well as native LC3 rates) into an `Lc3File`.
+///
+/// Non-LC3 sample rates (or rates below `sr`) are automatically converted to the
+/// target LC3 sample rate via the Blackman-Harris windowed-sinc polyphase resampler.
+pub fn Lc3File::from_wav_auto(
+  wav_bytes : Bytes,
+  dt : FrameDuration,
+  bitrate : Int32,
+  sr? : SampleRate,
+) -> Lc3File raise Lc3Error {
+  match parse_wav_any(wav_bytes) {
+    Pcm16(wav) => {
+      let target_sr = match sr {
+        Some(s) => s
+        None => nearest_lc3_sample_rate(wav.sample_rate)
+      }
+      match try_exact_lc3_rate(wav.sample_rate) {
+        Some(in_sr) if in_sr.index() >= target_sr.index() =>
+          Lc3File::from_pcm_s16(
+            dt,
+            target_sr,
+            bitrate,
+            wav.channels,
+            wav.samples,
+            sr_pcm=in_sr,
+          )
+        _ => {
+          let norm : FixedArray[Double] = FixedArray::makei(
+            wav.samples.length(),
+            fn(i) { wav.samples[i].to_double() / 32768.0 },
+          )
+          let resampled = resample_pcm_f64(
+            norm,
+            wav.channels,
+            wav.sample_rate,
+            target_sr.to_hz(),
+          )
+          Lc3File::from_pcm_f64(dt, target_sr, bitrate, wav.channels, resampled)
+        }
+      }
+    }
+    Pcm24(wav) => {
+      let target_sr = match sr {
+        Some(s) => s
+        None => nearest_lc3_sample_rate(wav.sample_rate)
+      }
+      match try_exact_lc3_rate(wav.sample_rate) {
+        Some(in_sr) if in_sr.index() >= target_sr.index() =>
+          Lc3File::from_pcm_s24(
+            dt,
+            target_sr,
+            bitrate,
+            wav.channels,
+            wav.samples,
+            sr_pcm=in_sr,
+          )
+        _ => {
+          let norm : FixedArray[Double] = FixedArray::makei(
+            wav.samples.length(),
+            fn(i) { wav.samples[i].to_double() / 8388608.0 },
+          )
+          let resampled = resample_pcm_f64(
+            norm,
+            wav.channels,
+            wav.sample_rate,
+            target_sr.to_hz(),
+          )
+          Lc3File::from_pcm_f64(dt, target_sr, bitrate, wav.channels, resampled)
+        }
+      }
+    }
+    Float(wav) => {
+      let target_sr = match sr {
+        Some(s) => s
+        None => nearest_lc3_sample_rate(wav.sample_rate)
+      }
+      match try_exact_lc3_rate(wav.sample_rate) {
+        Some(in_sr) if in_sr.index() >= target_sr.index() =>
+          Lc3File::from_pcm_f64(
+            dt,
+            target_sr,
+            bitrate,
+            wav.channels,
+            wav.samples,
+            sr_pcm=in_sr,
+          )
+        _ => {
+          let resampled = resample_pcm_f64(
+            wav.samples,
+            wav.channels,
+            wav.sample_rate,
+            target_sr.to_hz(),
+          )
+          Lc3File::from_pcm_f64(dt, target_sr, bitrate, wav.channels, resampled)
+        }
+      }
+    }
+  }
+}
+
+///|
 /// Serialize this `Lc3File` container to standard `0xCC1C` `.lc3` binary format.
 pub fn Lc3File::to_bytes(self : Lc3File) -> Bytes {
   let hdr = self.header
@@ -698,4 +801,71 @@ pub fn Lc3File::decode_to_wav_f32(
     None => self.decode_pcm_f64()
   }
   encode_wav_f32(pcm, out_hz, self.header.channels)
+}
+
+///|
+/// Decode this `.lc3` file into a RIFF/WAVE buffer at **any positive output sample rate**
+/// (e.g. `44100 Hz` or `48000 Hz`) and target `bit_depth` (`16`, `24`, or `32` for IEEE float).
+pub fn Lc3File::decode_to_wav_rate(
+  self : Lc3File,
+  out_rate_hz : Int32,
+  bit_depth~ : Int32 = 16,
+) -> Bytes raise Lc3Error {
+  if out_rate_hz <= 0 {
+    raise InvalidSampleRate(out_rate_hz)
+  }
+  if bit_depth != 16 && bit_depth != 24 && bit_depth != 32 {
+    raise InvalidContainer(
+      "Lc3File::decode_to_wav_rate: bit_depth must be 16, 24, or 32",
+    )
+  }
+  match try_exact_lc3_rate(out_rate_hz) {
+    Some(out_sr) if out_sr.index() >= self.header.sample_rate.index() =>
+      match bit_depth {
+        16 => self.decode_to_wav(sr_pcm=out_sr)
+        24 => self.decode_to_wav_s24(sr_pcm=out_sr)
+        _ => self.decode_to_wav_f32(sr_pcm=out_sr)
+      }
+    _ => {
+      let (pcm_f, src_hz, _plc) = self.decode_pcm_f64()
+      let resampled = resample_pcm_f64(
+        pcm_f,
+        self.header.channels,
+        src_hz,
+        out_rate_hz,
+      )
+      let ch = self.header.channels
+      match bit_depth {
+        16 => {
+          let s16 : FixedArray[Int32] = FixedArray::makei(resampled.length(), fn(
+            i,
+          ) {
+            let v = resampled[i] * 32768.0
+            let r = if v >= 0.0 {
+              (v + 0.5).to_int()
+            } else {
+              (v - 0.5).to_int()
+            }
+            sat16(r)
+          })
+          encode_wav_s16(s16, out_rate_hz, ch)
+        }
+        24 => {
+          let s24 : FixedArray[Int32] = FixedArray::makei(resampled.length(), fn(
+            i,
+          ) {
+            let v = resampled[i] * 8388608.0
+            let r = if v >= 0.0 {
+              (v + 0.5).to_int()
+            } else {
+              (v - 0.5).to_int()
+            }
+            sat24(r)
+          })
+          encode_wav_s24(s24, out_rate_hz, ch)
+        }
+        _ => encode_wav_f32(resampled, out_rate_hz, ch)
+      }
+    }
+  }
 }

@@ -10,11 +10,15 @@ pub fn lc3_demo_build_wav() -> Int32
 
 pub fn lc3_demo_build_wav_f32() -> Int32
 
+pub fn lc3_demo_build_wav_rate(Int32, Int32) -> Int32
+
 pub fn lc3_demo_build_wav_s24() -> Int32
 
 pub fn lc3_demo_decode_with_plc(Int32, Int32) -> Int32
 
 pub fn lc3_demo_encode() -> Int32
+
+pub fn lc3_demo_encode_wav_auto(Int32, Int32, Int32) -> Int32
 
 pub fn lc3_demo_get_frame_count() -> Int32
 
@@ -28,19 +32,53 @@ pub fn lc3_demo_get_header_sr() -> Int32
 
 pub fn lc3_demo_get_lc3_byte(Int32) -> Int32
 
+pub fn lc3_demo_get_lc3_u32(Int32) -> Int32
+
 pub fn lc3_demo_get_pcm(Int32) -> Int32
 
 pub fn lc3_demo_get_plc_count() -> Int32
 
 pub fn lc3_demo_get_wav_byte(Int32) -> Int32
 
+pub fn lc3_demo_get_wav_u32(Int32) -> Int32
+
+pub fn lc3_demo_probe_frame(Int32, Int32) -> Int32
+
+pub fn lc3_demo_probe_get_bw() -> Int32
+
+pub fn lc3_demo_probe_get_gain() -> Int32
+
+pub fn lc3_demo_probe_get_lsb() -> Int32
+
+pub fn lc3_demo_probe_get_ltpf_active() -> Int32
+
+pub fn lc3_demo_probe_get_nq() -> Int32
+
+pub fn lc3_demo_probe_get_nyquist() -> Int32
+
+pub fn lc3_demo_probe_get_pitch_hz_x100() -> Int32
+
+pub fn lc3_demo_probe_get_pitch_present() -> Int32
+
+pub fn lc3_demo_probe_get_sns_hf() -> Int32
+
+pub fn lc3_demo_probe_get_sns_lf() -> Int32
+
+pub fn lc3_demo_probe_get_tns_ord0() -> Int32
+
 pub fn lc3_demo_push_lc3_byte(Int32) -> Unit
 
+pub fn lc3_demo_push_lc3_u32(Int32, Int32) -> Unit
+
 pub fn lc3_demo_push_pcm(Int32) -> Unit
+
+pub fn lc3_demo_push_wav_u32(Int32, Int32) -> Unit
 
 pub fn lc3_demo_reset_lc3() -> Unit
 
 pub fn lc3_demo_reset_pcm(Int32, Int32, Int32, Int32) -> Int32
+
+pub fn lc3_demo_reset_wav_in() -> Unit
 
 // Errors
 
