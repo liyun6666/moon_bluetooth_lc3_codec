@@ -2,6 +2,20 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.2.7` - 2026-12-26
+
+### Added
+- **24-bit PCM & 32/64-bit IEEE Float WAV + `Lc3File` Container Support (`wav.mbt`, `lc3bin.mbt`)**:
+  - Added `WavS24`, `WavF64`, `encode_wav_s24` (packed 3-byte `S24_3LE`, matching `google/liblc3` `elc3` / `dlc3 -b 24`), `parse_wav_s24` (`S24_3LE`, 4-byte container, and `WAVE_FORMAT_EXTENSIBLE` `0xFFFE` 24-in-32), `encode_wav_f32` (32-bit IEEE float `0x0003` with `NaN`/range clamping), and `parse_wav_f64` (32-bit and 64-bit IEEE float `0x0003` and `WAVE_FORMAT_EXTENSIBLE`).
+  - Added `Lc3File::{from_pcm_s24, from_pcm_f64, decode_pcm_s24, decode_pcm_f64, decode_to_wav_s24, decode_to_wav_f32}` and upgraded `Lc3File::from_wav` to auto-detect 16-bit PCM, 24-bit PCM, and 32/64-bit IEEE float WAVs at native bit-depth precision.
+  - Added 4 container/oracle tests in `container_test.mbt`, including byte-identical `.lc3` verification against `google/liblc3` `elc3` on 24-bit WAV and sample-accurate verification against `dlc3 -b 24` (**106/106** tests total).
+
+### Changed
+- **MoonBit `moonc v1.0.0-rc3` Toolchain & 4-Target CI**:
+  - Verified zero warnings and zero errors under `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9 (2026-12-22)` across all 4 targets (`wasm-gc`, `wasm`, `js`, `native`), and added `moon test --target wasm --deny-warn` to `.github/workflows/ci.yml`.
+  - Rebuilt `docs/wasm_demo.wasm` (`291,799` bytes, `0` host imports, `18` exports) with `moonc v1.0.0-rc3`.
+  - Officially deprecated historical pre-rename Mooncakes entries `liyun6666/moon_lc3` and `liyun6666/bluetooth_lc3_codec` pointing to `liyun6666/moon_bluetooth_lc3_codec`.
+
 ## `0.2.6` - 2026-12-25
 
 ### Fixed

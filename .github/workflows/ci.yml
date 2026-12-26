@@ -36,6 +36,9 @@ jobs:
       - name: Run test suite (wasm-gc, zero warnings)
         run: moon test --target wasm-gc --deny-warn
 
+      - name: Run test suite (wasm, zero warnings)
+        run: moon test --target wasm --deny-warn
+
       - name: Run test suite (js, zero warnings)
         run: moon test --target js --deny-warn
 

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "liyun6666/moon_bluetooth_lc3_codec"
 
 import {
@@ -18,7 +18,11 @@ pub const LC3_MIN_FRAME_BYTES : Int32 = 20
 
 pub fn delay_samples(FrameDuration, SampleRate) -> Int32
 
+pub fn encode_wav_f32(FixedArray[Double], Int32, Int32) -> Bytes
+
 pub fn encode_wav_s16(FixedArray[Int32], Int32, Int32) -> Bytes
+
+pub fn encode_wav_s24(FixedArray[Int32], Int32, Int32) -> Bytes
 
 pub fn encoded_bins(FrameDuration, SampleRate) -> Int32
 
@@ -32,7 +36,11 @@ pub fn history_samples(FrameDuration, SampleRate) -> Int32
 
 pub fn mdct_delay_samples(FrameDuration, SampleRate) -> Int32
 
+pub fn parse_wav_f64(Bytes) -> WavF64 raise Lc3Error
+
 pub fn parse_wav_s16(Bytes) -> WavS16 raise Lc3Error
+
+pub fn parse_wav_s24(Bytes) -> WavS24 raise Lc3Error
 
 pub fn resolve_bitrate(FrameDuration, Int32) -> Int32
 
@@ -129,9 +137,15 @@ pub struct Lc3File {
   header : Lc3Header
   frames : Array[Bytes]
 }
+pub fn Lc3File::decode_pcm_f64(Self, sr_pcm? : SampleRate) -> (FixedArray[Double], Int32, Int32) raise Lc3Error
 pub fn Lc3File::decode_pcm_s16(Self, sr_pcm? : SampleRate) -> (FixedArray[Int32], Int32, Int32) raise Lc3Error
+pub fn Lc3File::decode_pcm_s24(Self, sr_pcm? : SampleRate) -> (FixedArray[Int32], Int32, Int32) raise Lc3Error
 pub fn Lc3File::decode_to_wav(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
+pub fn Lc3File::decode_to_wav_f32(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
+pub fn Lc3File::decode_to_wav_s24(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
+pub fn Lc3File::from_pcm_f64(FrameDuration, SampleRate, Int32, Int32, FixedArray[Double], sr_pcm? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::from_pcm_s16(FrameDuration, SampleRate, Int32, Int32, FixedArray[Int32], sr_pcm? : SampleRate) -> Self raise Lc3Error
+pub fn Lc3File::from_pcm_s24(FrameDuration, SampleRate, Int32, Int32, FixedArray[Int32], sr_pcm? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::from_wav(Bytes, FrameDuration, Int32, sr? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::parse(Bytes) -> Self raise Lc3Error
 pub fn Lc3File::to_bytes(Self) -> Bytes
@@ -193,7 +207,19 @@ pub fn SampleRate::to_repr(Self) -> @debug.Repr
 pub impl Eq for SampleRate
 pub impl @debug.Debug for SampleRate
 
+pub struct WavF64 {
+  sample_rate : Int32
+  channels : Int32
+  samples : FixedArray[Double]
+}
+
 pub struct WavS16 {
+  sample_rate : Int32
+  channels : Int32
+  samples : FixedArray[Int32]
+}
+
+pub struct WavS24 {
   sample_rate : Int32
   channels : Int32
   samples : FixedArray[Int32]

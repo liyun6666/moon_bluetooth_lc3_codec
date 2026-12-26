@@ -215,7 +215,154 @@ pub fn Lc3File::from_pcm_s16(
 }
 
 ///|
-/// Encode a standard 16-bit PCM RIFF/WAVE byte buffer into an `Lc3File` container.
+/// Encode interleaved S24 PCM samples (`[-8388608, 8388607]`) into an in-memory `.lc3` container.
+///
+/// Appends codec delay compensation zeros so decoding with `decode_pcm_s24`
+/// yields the exact time-aligned original sample count.
+pub fn Lc3File::from_pcm_s24(
+  dt : FrameDuration,
+  sr : SampleRate,
+  bitrate : Int32,
+  channels : Int32,
+  pcm : FixedArray[Int32],
+  sr_pcm? : SampleRate,
+) -> Lc3File raise Lc3Error {
+  if channels < 1 || channels > LC3_MAX_CHANNELS {
+    raise InvalidChannelCount(channels)
+  }
+  if pcm.length() % channels != 0 {
+    raise InvalidContainer(
+      "PCM sample count must be divisible by channel count",
+    )
+  }
+  let in_sr = match sr_pcm {
+    Some(s) => s
+    None => sr
+  }
+  let menc = MultiChannelEncoder::new(dt, sr, channels, sr_pcm=in_sr)
+  let frame_s = menc.frame_samples()
+  let delay_s = menc.delay_samples()
+  let block_bytes = frame_block_bytes(dt, channels, bitrate)
+  let total_in_samples = pcm.length() / channels
+  let encode_samples = total_in_samples + delay_s
+  let frame_pcm : FixedArray[Int32] = FixedArray::make(frame_s * channels, 0)
+  let frames : Array[Bytes] = []
+  let mut pos = 0
+  while pos < encode_samples {
+    for k = 0; k < frame_pcm.length(); k = k + 1 {
+      frame_pcm[k] = 0
+    }
+    let avail = total_in_samples - pos
+    let ncopy = if avail <= 0 {
+      0
+    } else if avail < frame_s {
+      avail
+    } else {
+      frame_s
+    }
+    for s = 0; s < ncopy; s = s + 1 {
+      let src_base = (pos + s) * channels
+      let dst_base = s * channels
+      for ch = 0; ch < channels; ch = ch + 1 {
+        frame_pcm[dst_base + ch] = pcm[src_base + ch]
+      }
+    }
+    frames.push(menc.encode_block_s24(frame_pcm, block_bytes))
+    pos += frame_s
+  }
+  let total_coded_samples = if in_sr == sr {
+    total_in_samples
+  } else {
+    (total_in_samples.to_int64() *
+    sr.to_hz().to_int64() /
+    in_sr.to_hz().to_int64()).to_int()
+  }
+  let header : Lc3Header = {
+    frame_duration: dt,
+    sample_rate: sr,
+    bitrate: resolve_bitrate(dt, block_bytes),
+    channels,
+    total_samples: total_coded_samples,
+    hrmode: false,
+  }
+  { header, frames, }
+}
+
+///|
+/// Encode interleaved normalized floating-point PCM samples (`[-1.0, 1.0]`)
+/// into an in-memory `.lc3` container with codec delay compensation.
+pub fn Lc3File::from_pcm_f64(
+  dt : FrameDuration,
+  sr : SampleRate,
+  bitrate : Int32,
+  channels : Int32,
+  pcm : FixedArray[Double],
+  sr_pcm? : SampleRate,
+) -> Lc3File raise Lc3Error {
+  if channels < 1 || channels > LC3_MAX_CHANNELS {
+    raise InvalidChannelCount(channels)
+  }
+  if pcm.length() % channels != 0 {
+    raise InvalidContainer(
+      "PCM sample count must be divisible by channel count",
+    )
+  }
+  let in_sr = match sr_pcm {
+    Some(s) => s
+    None => sr
+  }
+  let menc = MultiChannelEncoder::new(dt, sr, channels, sr_pcm=in_sr)
+  let frame_s = menc.frame_samples()
+  let delay_s = menc.delay_samples()
+  let block_bytes = frame_block_bytes(dt, channels, bitrate)
+  let total_in_samples = pcm.length() / channels
+  let encode_samples = total_in_samples + delay_s
+  let frame_pcm : FixedArray[Double] = FixedArray::make(frame_s * channels, 0.0)
+  let frames : Array[Bytes] = []
+  let mut pos = 0
+  while pos < encode_samples {
+    for k = 0; k < frame_pcm.length(); k = k + 1 {
+      frame_pcm[k] = 0.0
+    }
+    let avail = total_in_samples - pos
+    let ncopy = if avail <= 0 {
+      0
+    } else if avail < frame_s {
+      avail
+    } else {
+      frame_s
+    }
+    for s = 0; s < ncopy; s = s + 1 {
+      let src_base = (pos + s) * channels
+      let dst_base = s * channels
+      for ch = 0; ch < channels; ch = ch + 1 {
+        frame_pcm[dst_base + ch] = pcm[src_base + ch]
+      }
+    }
+    frames.push(menc.encode_block_f64(frame_pcm, block_bytes))
+    pos += frame_s
+  }
+  let total_coded_samples = if in_sr == sr {
+    total_in_samples
+  } else {
+    (total_in_samples.to_int64() *
+    sr.to_hz().to_int64() /
+    in_sr.to_hz().to_int64()).to_int()
+  }
+  let header : Lc3Header = {
+    frame_duration: dt,
+    sample_rate: sr,
+    bitrate: resolve_bitrate(dt, block_bytes),
+    channels,
+    total_samples: total_coded_samples,
+    hrmode: false,
+  }
+  { header, frames, }
+}
+
+///|
+/// Encode a RIFF/WAVE byte buffer (16-bit PCM, 24-bit PCM, or 32/64-bit IEEE float)
+/// into an `Lc3File` container at native bit-depth precision.
 ///
 /// `sr` optionally specifies a lower coded sample rate (`sr <= input_wav_sr`)
 /// to enable encoder downsampling; when omitted, the WAV sample rate is used directly.
@@ -225,20 +372,53 @@ pub fn Lc3File::from_wav(
   bitrate : Int32,
   sr? : SampleRate,
 ) -> Lc3File raise Lc3Error {
-  let wav = parse_wav_s16(wav_bytes)
-  let in_sr = SampleRate::from_hz(wav.sample_rate)
-  let target_sr = match sr {
-    Some(s) => s
-    None => in_sr
+  match parse_wav_any(wav_bytes) {
+    Pcm16(wav) => {
+      let in_sr = SampleRate::from_hz(wav.sample_rate)
+      let target_sr = match sr {
+        Some(s) => s
+        None => in_sr
+      }
+      Lc3File::from_pcm_s16(
+        dt,
+        target_sr,
+        bitrate,
+        wav.channels,
+        wav.samples,
+        sr_pcm=in_sr,
+      )
+    }
+    Pcm24(wav) => {
+      let in_sr = SampleRate::from_hz(wav.sample_rate)
+      let target_sr = match sr {
+        Some(s) => s
+        None => in_sr
+      }
+      Lc3File::from_pcm_s24(
+        dt,
+        target_sr,
+        bitrate,
+        wav.channels,
+        wav.samples,
+        sr_pcm=in_sr,
+      )
+    }
+    Float(wav) => {
+      let in_sr = SampleRate::from_hz(wav.sample_rate)
+      let target_sr = match sr {
+        Some(s) => s
+        None => in_sr
+      }
+      Lc3File::from_pcm_f64(
+        dt,
+        target_sr,
+        bitrate,
+        wav.channels,
+        wav.samples,
+        sr_pcm=in_sr,
+      )
+    }
   }
-  Lc3File::from_pcm_s16(
-    dt,
-    target_sr,
-    bitrate,
-    wav.channels,
-    wav.samples,
-    sr_pcm=in_sr,
-  )
 }
 
 ///|
@@ -342,6 +522,146 @@ pub fn Lc3File::decode_pcm_s16(
 }
 
 ///|
+/// Decode all frames in this `.lc3` container into delay-compensated interleaved S24 PCM.
+///
+/// Returns `(pcm_samples, output_sample_rate_hz, plc_channel_count)`.
+pub fn Lc3File::decode_pcm_s24(
+  self : Lc3File,
+  sr_pcm? : SampleRate,
+) -> (FixedArray[Int32], Int32, Int32) raise Lc3Error {
+  let hdr = self.header
+  let out_sr = match sr_pcm {
+    Some(s) => s
+    None => hdr.sample_rate
+  }
+  let mdec = MultiChannelDecoder::new(
+    hdr.frame_duration,
+    hdr.sample_rate,
+    hdr.channels,
+    sr_pcm=out_sr,
+  )
+  let frame_s = mdec.frame_samples()
+  let delay_s = mdec.delay_samples()
+  let pcm_samples_64 = if out_sr == hdr.sample_rate {
+    hdr.total_samples.to_int64()
+  } else {
+    hdr.total_samples.to_int64() *
+    out_sr.to_hz().to_int64() /
+    hdr.sample_rate.to_hz().to_int64()
+  }
+  if pcm_samples_64 < 0L ||
+    pcm_samples_64 > (2147483647 - delay_s).to_int64() ||
+    pcm_samples_64 * hdr.channels.to_int64() > 2147483647L {
+    raise InvalidContainer("LC3 total_samples overflows buffer size")
+  }
+  let pcm_samples = pcm_samples_64.to_int()
+  let encode_samples = pcm_samples + delay_s
+  let out : FixedArray[Int32] = FixedArray::make(pcm_samples * hdr.channels, 0)
+  let frame_pcm : FixedArray[Int32] = FixedArray::make(
+    frame_s * hdr.channels,
+    0,
+  )
+  let mut out_written = 0
+  let mut plc_total = 0
+  let mut i = 0
+  while i * frame_s < encode_samples {
+    if i < self.frames.length() && self.frames[i].length() > 0 {
+      plc_total += mdec.decode_block_s24(self.frames[i], frame_pcm)
+    } else {
+      for k = 0; k < frame_pcm.length(); k = k + 1 {
+        frame_pcm[k] = 0
+      }
+    }
+    let pcm_offset = if i > 0 { 0 } else { encode_samples - pcm_samples }
+    let avail = frame_s - pcm_offset
+    let remain = encode_samples - i * frame_s - pcm_offset
+    let nwrite = if avail < remain { avail } else { remain }
+    for s = 0; s < nwrite; s = s + 1 {
+      let src_base = (pcm_offset + s) * hdr.channels
+      let dst_base = (out_written + s) * hdr.channels
+      for ch = 0; ch < hdr.channels; ch = ch + 1 {
+        out[dst_base + ch] = frame_pcm[src_base + ch]
+      }
+    }
+    out_written += nwrite
+    i += 1
+  }
+  (out, out_sr.to_hz(), plc_total)
+}
+
+///|
+/// Decode all frames in this `.lc3` container into delay-compensated interleaved
+/// normalized floating-point PCM (`[-1.0, 1.0]`).
+///
+/// Returns `(pcm_samples, output_sample_rate_hz, plc_channel_count)`.
+pub fn Lc3File::decode_pcm_f64(
+  self : Lc3File,
+  sr_pcm? : SampleRate,
+) -> (FixedArray[Double], Int32, Int32) raise Lc3Error {
+  let hdr = self.header
+  let out_sr = match sr_pcm {
+    Some(s) => s
+    None => hdr.sample_rate
+  }
+  let mdec = MultiChannelDecoder::new(
+    hdr.frame_duration,
+    hdr.sample_rate,
+    hdr.channels,
+    sr_pcm=out_sr,
+  )
+  let frame_s = mdec.frame_samples()
+  let delay_s = mdec.delay_samples()
+  let pcm_samples_64 = if out_sr == hdr.sample_rate {
+    hdr.total_samples.to_int64()
+  } else {
+    hdr.total_samples.to_int64() *
+    out_sr.to_hz().to_int64() /
+    hdr.sample_rate.to_hz().to_int64()
+  }
+  if pcm_samples_64 < 0L ||
+    pcm_samples_64 > (2147483647 - delay_s).to_int64() ||
+    pcm_samples_64 * hdr.channels.to_int64() > 2147483647L {
+    raise InvalidContainer("LC3 total_samples overflows buffer size")
+  }
+  let pcm_samples = pcm_samples_64.to_int()
+  let encode_samples = pcm_samples + delay_s
+  let out : FixedArray[Double] = FixedArray::make(
+    pcm_samples * hdr.channels,
+    0.0,
+  )
+  let frame_pcm : FixedArray[Double] = FixedArray::make(
+    frame_s * hdr.channels,
+    0.0,
+  )
+  let mut out_written = 0
+  let mut plc_total = 0
+  let mut i = 0
+  while i * frame_s < encode_samples {
+    if i < self.frames.length() && self.frames[i].length() > 0 {
+      plc_total += mdec.decode_block_f64(self.frames[i], frame_pcm)
+    } else {
+      for k = 0; k < frame_pcm.length(); k = k + 1 {
+        frame_pcm[k] = 0.0
+      }
+    }
+    let pcm_offset = if i > 0 { 0 } else { encode_samples - pcm_samples }
+    let avail = frame_s - pcm_offset
+    let remain = encode_samples - i * frame_s - pcm_offset
+    let nwrite = if avail < remain { avail } else { remain }
+    for s = 0; s < nwrite; s = s + 1 {
+      let src_base = (pcm_offset + s) * hdr.channels
+      let dst_base = (out_written + s) * hdr.channels
+      for ch = 0; ch < hdr.channels; ch = ch + 1 {
+        out[dst_base + ch] = frame_pcm[src_base + ch]
+      }
+    }
+    out_written += nwrite
+    i += 1
+  }
+  (out, out_sr.to_hz(), plc_total)
+}
+
+///|
 /// Decode this `.lc3` file directly into a standard 16-bit PCM RIFF/WAVE byte buffer.
 pub fn Lc3File::decode_to_wav(
   self : Lc3File,
@@ -352,4 +672,30 @@ pub fn Lc3File::decode_to_wav(
     None => self.decode_pcm_s16()
   }
   encode_wav_s16(pcm, out_hz, self.header.channels)
+}
+
+///|
+/// Decode this `.lc3` file directly into a packed 24-bit PCM (`S24_3LE`) RIFF/WAVE byte buffer.
+pub fn Lc3File::decode_to_wav_s24(
+  self : Lc3File,
+  sr_pcm? : SampleRate,
+) -> Bytes raise Lc3Error {
+  let (pcm, out_hz, _plc) = match sr_pcm {
+    Some(s) => self.decode_pcm_s24(sr_pcm=s)
+    None => self.decode_pcm_s24()
+  }
+  encode_wav_s24(pcm, out_hz, self.header.channels)
+}
+
+///|
+/// Decode this `.lc3` file directly into a 32-bit IEEE float (`0x0003`) RIFF/WAVE byte buffer.
+pub fn Lc3File::decode_to_wav_f32(
+  self : Lc3File,
+  sr_pcm? : SampleRate,
+) -> Bytes raise Lc3Error {
+  let (pcm, out_hz, _plc) = match sr_pcm {
+    Some(s) => self.decode_pcm_f64(sr_pcm=s)
+    None => self.decode_pcm_f64()
+  }
+  encode_wav_f32(pcm, out_hz, self.header.channels)
 }

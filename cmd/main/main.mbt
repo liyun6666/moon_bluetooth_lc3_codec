@@ -16,13 +16,15 @@
 ///|
 /// Runnable end-to-end CLI demonstration for `liyun6666/moon_bluetooth_lc3_codec`.
 ///
-/// Covers full `0.2.5` LC3 / LC3plus (non-HR) encoding and decoding pipelines:
+/// Covers full `0.2.7` LC3 / LC3plus (non-HR) encoding and decoding pipelines:
 ///   1. Decodes an embedded real `google/liblc3`-encoded 16 kHz / 10 ms / 32 kbps `.lc3` stream.
 ///   2. Generates a 16 kHz / 10 ms harmonic signal, transcodes WAV -> `.lc3` -> WAV via
 ///      `Lc3File::from_wav` and `Lc3File::decode_to_wav`, and reports compression ratio and SNR.
 ///   3. Simulates packet loss (dropping 2 consecutive frames) to verify PLC concealment and recovery.
 ///   4. Runs 2-channel stereo 5 ms (LC3plus non-HR) `MultiChannelEncoder` / `MultiChannelDecoder`
 ///      with `decode_plc_block_s16` multi-channel packet loss concealment.
+///   5. Transcodes a 24-bit PCM WAV (`encode_wav_s24`) through `Lc3File::from_wav` into both
+///      24-bit PCM WAV (`decode_to_wav_s24`) and 32-bit IEEE float WAV (`decode_to_wav_f32`).
 
 ///|
 fn bytes_from_ints(arr : FixedArray[Int32]) -> Bytes {
@@ -87,7 +89,7 @@ fn main {
     let hdr = ref_lc3.header
     let (ref_pcm, ref_hz, ref_plc) = ref_lc3.decode_pcm_s16()
     let ref_wav = ref_lc3.decode_to_wav()
-    println("moon_bluetooth_lc3_codec 0.2.5 codec demo")
+    println("moon_bluetooth_lc3_codec 0.2.7 codec demo")
     println(
       "[1] google/liblc3 stream decode: \{hdr.sample_rate.to_hz()} Hz, \{hdr.frame_duration.to_us()} us, \{hdr.bitrate} bps, \{ref_lc3.frames.length()} frames",
     )
@@ -163,6 +165,18 @@ fn main {
     }
     println(
       "[4] stereo 48 kHz / 5 ms / 192 kbps multi-channel + block PLC: 6 blocks (\{blk_bytes} B/block), concealed_channels=\{mc_plc}",
+    )
+    // 5. 24-bit PCM WAV -> Lc3File::from_wav -> 24-bit WAV & 32-bit IEEE float WAV
+    let s24_in : FixedArray[Int32] = FixedArray::makei(480, fn(i) {
+      let t = i.to_double() / 24000.0
+      @lc3.sat24((3200000.0 * @math.sin(2.0 * pi * 520.0 * t)).to_int())
+    })
+    let wav24_in = @lc3.encode_wav_s24(s24_in, 24000, 1)
+    let lc3_24 = @lc3.Lc3File::from_wav(wav24_in, Dt10m, 48000)
+    let wav24_out = lc3_24.decode_to_wav_s24()
+    let wavf32_out = lc3_24.decode_to_wav_f32()
+    println(
+      "[5] 24-bit WAV & 32-bit IEEE float WAV transcoding: in_wav24=\{wav24_in.length()} B -> lc3=\{lc3_24.to_bytes().length()} B -> out_wav24=\{wav24_out.length()} B, out_wavf32=\{wavf32_out.length()} B",
     )
   } catch {
     e => println("Error: \{@debug.to_string(e)}")

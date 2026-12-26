@@ -4,11 +4,11 @@
 `moon_bluetooth_lc3_codec`（模块名：`liyun6666/moon_bluetooth_lc3_codec`）
 
 ## 2. 项目简介
-`moon_bluetooth_lc3_codec` 是面向 **Bluetooth SIG LC3 v1.0** 与 **ETSI TS 103 634**（非高分辨率模式）标准的纯 MoonBit 音频编解码库，零 C/FFI 运行时依赖，可直接编译运行于 `wasm-gc`、`js` 与 `native` 三端。项目现已完成 `0.2.5` 全功能编解码闭环：完整实现 LC3 / LC3plus（非高分辨率模式）解码器、单/多声道块级 PLC 丢包隐藏、完整 LC3 编码器、对称 `.lc3`/`.wav` 容器读写与转码（`Lc3File::from_wav` / `decode_to_wav`）、同机 C `liblc3` 对照基准报告（`BENCHMARK.md`）与浏览器纯 Wasm-GC WebAudio 试听演示页面（<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>），并通过了与 Google 官方参考实现 `google/liblc3` 的双向互操作对拍。
+`moon_bluetooth_lc3_codec` 是面向 **Bluetooth SIG LC3 v1.0** 与 **ETSI TS 103 634**（非高分辨率模式）标准的纯 MoonBit 音频编解码库，零 C/FFI 运行时依赖，可直接编译运行于 `wasm-gc`、`wasm`、`js` 与 `native` 四端。项目现已完成 `0.2.7` 全功能编解码闭环：完整实现 LC3 / LC3plus（非高分辨率模式）解码器、单/多声道块级 PLC 丢包隐藏、完整 LC3 编码器、16/24-bit PCM 与 32/64-bit IEEE 浮点 `.wav` <-> `.lc3` 对称容器读写转码、同机 C `liblc3` 对照基准报告（`BENCHMARK.md`）与浏览器纯 Wasm-GC WebAudio 试听演示页面（<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>），并通过了与 Google 官方参考实现 `google/liblc3` 的双向互操作对拍。
 
 ## 3. 项目方向与通用性说明
 - **项目方向**：基础工具库 / 多媒体编解码底层组件。
-- **生态空白与通用性**：LC3 是蓝牙 5.2+ LE Audio 与 Auracast 的强制标准编解码器，无比特蓄水池、严格按帧字节预算编码，适用于超低时延语音通信、耳机/助听器固件仿真与边缘音频流媒体。纯 MoonBit 实现可直接被音视频/WebRTC 库复用，在浏览器 Wasm-GC 沙箱内无需引入 Emscripten C 工具链（编译产物 `wasm_demo.wasm` 为 289,923 字节，0 host imports）。
+- **生态空白与通用性**：LC3 是蓝牙 5.2+ LE Audio 与 Auracast 的强制标准编解码器，无比特蓄水池、严格按帧字节预算编码，适用于超低时延语音通信、耳机/助听器固件仿真与边缘音频流媒体。纯 MoonBit 实现可直接被音视频/WebRTC 库复用，在浏览器 Wasm-GC 沙箱内无需引入 Emscripten C 工具链（`moonc v1.0.0-rc3` 编译产物 `wasm_demo.wasm` 为 291,799 字节，0 host imports）。
 
 ## 4. 预期使用场景
 1. **浏览器 / Wasm 端蓝牙 LE Audio 码流实时解码与检验**：
@@ -25,11 +25,11 @@
    - *输出*：与 `liblc3` 兼容的 `.lc3` 码流，以及可复现的 SNR/RMS/实时率（RTF）验收报告。
 
 ## 5. 核心功能与实测验收证据
-- **完整 LC3 解码器 + PLC（`0.1.0` – `0.2.5`）**：双端比特流与 24-bit 算术译码、频谱解码（含残差与高码率 LSB）、TNS 格型逆滤波、SNS MPVQ 反枚举与 DCT-16 逆变换、混合基 FFT/IMDCT（含上采样）、LTPF 分数延迟后置滤波、单/多声道 PLC、`.lc3` 解析与 WAV 读写；20 组（含 `7.5/10 ms` 与 `2.5/5 ms`）`google/liblc3` 解码差分对拍全部满足 `Max Abs Diff <= 1 LSB`、`RMS <= 0.05 LSB`。
-- **完整 LC3 编码器 + 容器转码 + 双向互操作 + Wasm 演示（`0.2.0` – `0.2.5`）**：
-  - `BitWriter`、正向 MDCT、`attdet`/`energy`/`bwdet`、SNS/TNS/LTPF 分析与编码、频谱码率控制环、不透明封装 `Encoder`/`MultiChannelEncoder`（全支持 S16/S24/Float64）、`Lc3File::from_wav`/`from_pcm_s16`/`to_bytes`；
-  - 29 组双向编码互操作测试（13 组 `7.5/10 ms` + 16 组 `2.5/5 ms`）对拍 `google/liblc3`（`elc3`/`dlc3`）全部 `0` 解码错误（22/29 逐字节 100.0% 一致，并规避了上游 `liblc3` 首帧 `0.0` 除零 `+inf` 伪基音问题）；
-  - 全量 **102 项测试**（含 640 帧带哨兵槽的 `offset`/`stride` 模糊测试与畸形容器边界测试）在 `wasm-gc`、`js`、`native` 三端 `moon test --deny-warn` 100% 通过，`moon check --deny-warn` 与 `moon info` 零警告零漂移；
+- **完整 LC3 解码器 + PLC（`0.1.0` – `0.2.7`）**：双端比特流与 24-bit 算术译码、频谱解码（含残差与高码率 LSB）、TNS 格型逆滤波、SNS MPVQ 反枚举与 DCT-16 逆变换、混合基 FFT/IMDCT（含上采样）、LTPF 分数延迟后置滤波、单/多声道 PLC、`.lc3` 解析与 16/24-bit PCM 及 32/64-bit IEEE 浮点 WAV 读写；20 组（含 `7.5/10 ms` 与 `2.5/5 ms`）`google/liblc3` 解码差分对拍全部满足 `Max Abs Diff <= 1 LSB`、`RMS <= 0.05 LSB`。
+- **完整 LC3 编码器 + 容器转码 + 双向互操作 + Wasm 演示（`0.2.0` – `0.2.7`）**：
+  - `BitWriter`、正向 MDCT、`attdet`/`energy`/`bwdet`、SNS/TNS/LTPF 分析与编码、频谱码率控制环、不透明封装 `Encoder`/`MultiChannelEncoder`（全支持 S16/S24/Float64）、`Lc3File::{from_wav, from_pcm_s16, from_pcm_s24, from_pcm_f64, decode_to_wav, decode_to_wav_s24, decode_to_wav_f32}`；
+  - 29 组双向编码互操作测试 + 24-bit WAV `elc3` / `dlc3 -b 24` 容器对拍全部 `0` 解码错误（22/29 帧测试与 24-bit WAV `.lc3` 容器逐字节 100.0% 一致，并规避了上游 `liblc3` 首帧 `0.0` 除零 `+inf` 伪基音问题）；
+  - 全量 **106 项测试**（含 640 帧带哨兵槽的 `offset`/`stride` 模糊测试与畸形容器边界测试）在 `wasm-gc`、`wasm`、`js`、`native` 四端 `moon test --deny-warn`（`moonc v1.0.0-rc3`）100% 通过，`moon check --deny-warn` 与 `moon info` 零警告零漂移；
   - 同机基准与 JS 优化（`BENCHMARK.md`）：`wasm-gc` 编码 26.6x-75.4x RT、解码 76.5x-262.3x RT（为标量 `gcc -O2` C `liblc3` 的 2.4x-7.2x）；`ltpf_dot` 改用 `Double` 精确累加后 JS 编码 2000 帧提速 4.18x；
   - 浏览器 Wasm-GC WebAudio 演示页面（<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>）：支持测试音/WAV 编码试听、外部 `.lc3` 解码、丢包 PLC 模拟、波形对比与 `.lc3`/`.wav` 下载。
 - **非目标**：不实现 BLE HCI/ISO 无线链路层，不依赖 C FFI 运行时，不含 LC3plus HR 高分辨率模式。
@@ -44,6 +44,6 @@
 
 ## 8. GitHub 仓库链接
 - **仓库地址**：<https://github.com/liyun6666/moon_bluetooth_lc3_codec>
-- **Mooncakes 包**：<https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec>（`v0.2.5`；注：早期 `moon_lc3@0.1.0` 与 `bluetooth_lc3_codec@0.1.0` 为本同一仓库改名前的快照；`v0.2.0` 标签 CI 已由后续版本修复替代）
+- **Mooncakes 包**：<https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec>（`v0.2.7`；早期改名前快照 `moon_lc3@0.1.0` 与 `bluetooth_lc3_codec@0.1.0` 已在 Mooncakes 标记 deprecated；`v0.2.0` 标签 CI 已由后续版本修复替代）
 - **在线演示**：<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>
 - **提交记录**：按子系统拆分的有效工程提交序列，每次均通过 `moon check` 与对应测试（涵盖帧几何、规范查表、双端比特流编解码、频谱/TNS/SNS/MDCT/LTPF 编解码、PLC、容器读写、双向 `liblc3` 对拍、CLI/基准/Wasm-GC 演示、CI、完整 Apache-2.0 合规与文档）。
