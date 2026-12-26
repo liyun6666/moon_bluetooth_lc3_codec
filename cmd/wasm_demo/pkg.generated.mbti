@@ -8,6 +8,10 @@ pub fn lc3_demo_bench_enc(Int32, Int32, Int32, Int32, Int32) -> Int32
 
 pub fn lc3_demo_build_wav() -> Int32
 
+pub fn lc3_demo_build_wav_f32() -> Int32
+
+pub fn lc3_demo_build_wav_s24() -> Int32
+
 pub fn lc3_demo_decode_with_plc(Int32, Int32) -> Int32
 
 pub fn lc3_demo_encode() -> Int32

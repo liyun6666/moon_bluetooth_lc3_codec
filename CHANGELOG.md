@@ -2,6 +2,15 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.2.8` - 2026-12-26
+
+### Added & Improved
+- **Interactive Wasm-GC Audio & Bitstream Workbench (`docs/index.html`, `cmd/wasm_demo/main.mbt`)**:
+  - Added `#export_name("lc3_demo_build_wav_s24")` and `#export_name("lc3_demo_build_wav_f32")` to `cmd/wasm_demo` (20 scalar exports, `0` host imports) for browser-side 16-bit PCM, 24-bit `S24_3LE`, and 32-bit IEEE float `.wav` export.
+  - Upgraded `docs/index.html` with one-click LE Audio / Auracast / LC3plus presets, voiced formant speech & ADSR musical arpeggio synthesis, live 2-second microphone recording (`getUserMedia`), 3-way A/B/C playback (*Original* vs *LC3 + PLC* vs *Zero-Fill Dropped Baseline*), HiDPI PLC-zoomed waveform (`±25 ms`) with error-residual overlay, 1024-point Hann FFT power spectrum (`dBFS`, showing normative 20 kHz LC3 bandwidth cap), interactive `0xCC1C` `.lc3` per-frame hex inspector, and in-browser Wasm-GC RTF benchmark table.
+- **CLI & Documentation Presentation (`cmd/main/main.mbt`, `README.md`)**:
+  - Polished `moon run cmd/main` tabular summary formatting and added CI/Mooncakes/Live-Demo status badges plus a Mermaid signal-processing pipeline diagram to `README.md`.
+
 ## `0.2.7` - 2026-12-26
 
 ### Added

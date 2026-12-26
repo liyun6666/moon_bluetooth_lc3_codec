@@ -24,6 +24,8 @@ priv struct DemoState {
   mut channels : Int32
   in_pcm : Array[Int32]
   in_lc3 : Array[Byte]
+  mut last_drop_start : Int32
+  mut last_drop_count : Int32
   mut out_lc3 : Bytes
   mut out_pcm : FixedArray[Int32]
   mut out_wav : Bytes
@@ -43,6 +45,8 @@ let state : DemoState = {
   channels: 1,
   in_pcm: [],
   in_lc3: [],
+  last_drop_start: 0,
+  last_drop_count: 0,
   out_lc3: Bytes::make(0, b'\x00'),
   out_pcm: FixedArray::make(0, 0),
   out_wav: Bytes::make(0, b'\x00'),
@@ -194,6 +198,8 @@ pub fn lc3_demo_decode_with_plc(
       written += nwrite
       f += 1
     }
+    state.last_drop_start = drop_start
+    state.last_drop_count = drop_count
     state.out_pcm = out
     state.out_plc = plc_cnt
     out.length()
@@ -257,6 +263,130 @@ pub fn lc3_demo_build_wav() -> Int32 {
   let wav = @lc3.encode_wav_s16(state.out_pcm, state.out_sr, state.out_ch)
   state.out_wav = wav
   wav.length()
+}
+
+///|
+#export_name("lc3_demo_build_wav_s24")
+pub fn lc3_demo_build_wav_s24() -> Int32 {
+  try {
+    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
+    let lc3 = @lc3.Lc3File::parse(raw)
+    let hdr = lc3.header
+    let ch = hdr.channels
+    let mdec = @lc3.MultiChannelDecoder::new(
+      hdr.frame_duration,
+      hdr.sample_rate,
+      ch,
+    )
+    let frame_s = mdec.frame_samples()
+    let delay_s = mdec.delay_samples()
+    let pcm_samples = hdr.total_samples
+    if pcm_samples < 0 ||
+      pcm_samples > 2147483647 - delay_s ||
+      pcm_samples.to_int64() * ch.to_int64() > 2147483647L {
+      return -1
+    }
+    let encode_samples = pcm_samples + delay_s
+    let out : FixedArray[Int32] = FixedArray::make(pcm_samples * ch, 0)
+    let frame_pcm : FixedArray[Int32] = FixedArray::make(frame_s * ch, 0)
+    let drop_start = state.last_drop_start
+    let drop_count = state.last_drop_count
+    let mut written = 0
+    let mut f = 0
+    while f * frame_s < encode_samples {
+      let dropped = drop_count > 0 &&
+        drop_start >= 0 &&
+        f >= drop_start &&
+        f - drop_start < drop_count
+      let _ = if f < lc3.frames.length() &&
+        lc3.frames[f].length() > 0 &&
+        !dropped {
+        mdec.decode_block_s24(lc3.frames[f], frame_pcm)
+      } else {
+        mdec.decode_plc_block_s24(frame_pcm)
+      }
+      let pcm_off = if f > 0 { 0 } else { encode_samples - pcm_samples }
+      let avail = frame_s - pcm_off
+      let remain = encode_samples - f * frame_s - pcm_off
+      let nwrite = if avail < remain { avail } else { remain }
+      for s = 0; s < nwrite; s = s + 1 {
+        let sb = (pcm_off + s) * ch
+        let db = (written + s) * ch
+        for c = 0; c < ch; c = c + 1 {
+          out[db + c] = frame_pcm[sb + c]
+        }
+      }
+      written += nwrite
+      f += 1
+    }
+    let wav = @lc3.encode_wav_s24(out, hdr.sample_rate.to_hz(), ch)
+    state.out_wav = wav
+    wav.length()
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+#export_name("lc3_demo_build_wav_f32")
+pub fn lc3_demo_build_wav_f32() -> Int32 {
+  try {
+    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
+    let lc3 = @lc3.Lc3File::parse(raw)
+    let hdr = lc3.header
+    let ch = hdr.channels
+    let mdec = @lc3.MultiChannelDecoder::new(
+      hdr.frame_duration,
+      hdr.sample_rate,
+      ch,
+    )
+    let frame_s = mdec.frame_samples()
+    let delay_s = mdec.delay_samples()
+    let pcm_samples = hdr.total_samples
+    if pcm_samples < 0 ||
+      pcm_samples > 2147483647 - delay_s ||
+      pcm_samples.to_int64() * ch.to_int64() > 2147483647L {
+      return -1
+    }
+    let encode_samples = pcm_samples + delay_s
+    let out : FixedArray[Double] = FixedArray::make(pcm_samples * ch, 0.0)
+    let frame_pcm : FixedArray[Double] = FixedArray::make(frame_s * ch, 0.0)
+    let drop_start = state.last_drop_start
+    let drop_count = state.last_drop_count
+    let mut written = 0
+    let mut f = 0
+    while f * frame_s < encode_samples {
+      let dropped = drop_count > 0 &&
+        drop_start >= 0 &&
+        f >= drop_start &&
+        f - drop_start < drop_count
+      let _ = if f < lc3.frames.length() &&
+        lc3.frames[f].length() > 0 &&
+        !dropped {
+        mdec.decode_block_f64(lc3.frames[f], frame_pcm)
+      } else {
+        mdec.decode_plc_block_f64(frame_pcm)
+      }
+      let pcm_off = if f > 0 { 0 } else { encode_samples - pcm_samples }
+      let avail = frame_s - pcm_off
+      let remain = encode_samples - f * frame_s - pcm_off
+      let nwrite = if avail < remain { avail } else { remain }
+      for s = 0; s < nwrite; s = s + 1 {
+        let sb = (pcm_off + s) * ch
+        let db = (written + s) * ch
+        for c = 0; c < ch; c = c + 1 {
+          out[db + c] = frame_pcm[sb + c]
+        }
+      }
+      written += nwrite
+      f += 1
+    }
+    let wav = @lc3.encode_wav_f32(out, hdr.sample_rate.to_hz(), ch)
+    state.out_wav = wav
+    wav.length()
+  } catch {
+    _ => -1
+  }
 }
 
 ///|

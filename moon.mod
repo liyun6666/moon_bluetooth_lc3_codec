@@ -1,6 +1,6 @@
 name = "liyun6666/moon_bluetooth_lc3_codec"
 
-version = "0.2.7"
+version = "0.2.8"
 
 readme = "README.mbt.md"
 

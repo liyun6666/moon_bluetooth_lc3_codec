@@ -1,8 +1,55 @@
 # moon_bluetooth_lc3_codec
 
+[![CI](https://github.com/liyun6666/moon_bluetooth_lc3_codec/actions/workflows/ci.yml/badge.svg)](https://github.com/liyun6666/moon_bluetooth_lc3_codec/actions/workflows/ci.yml)
+[![Mooncakes](https://img.shields.io/badge/mooncakes.io-v0.2.8-1d5bbf)](https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec)
+[![Live Wasm-GC Workbench](https://img.shields.io/badge/Live_Demo-Wasm--GC_Workbench-157347)](https://liyun6666.github.io/moon_bluetooth_lc3_codec/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-slate)](LICENSE)
+
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `wasm`, `js`, and `native` targets.
 
-## Features (`0.2.7`)
+- **Live Wasm-GC Audio & Bitstream Workbench**: <https://liyun6666.github.io/moon_bluetooth_lc3_codec/>
+- **Mooncakes Package & API Docs**: <https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec>
+
+## Codec Signal-Processing Architecture
+
+```mermaid
+flowchart LR
+  subgraph Input["Audio Input / Container"]
+    PCMIn["PCM S16 / S24 / Float64<br/>WAV (16 / 24 / 32f / 64f)"]
+  end
+
+  subgraph Enc["Pure-MoonBit LC3 Encoder"]
+    TD["Time Frontend<br/>AttDet + LTPF Pitch Analysis"]
+    MDCT["Forward MDCT<br/>Window + Downsampling"]
+    FE["64-Band Energy + BWDet<br/>SNS VQ/MPVQ + TNS LPC"]
+    RC["Global Gain Rate Loop<br/>Residual/LSB + Dual-End ArithEnc"]
+    TD --> RC
+    MDCT --> FE --> RC
+  end
+
+  subgraph Stream["Bitstream"]
+    LC3["LC3 Frame (20-400 B)<br/>.lc3 Container (0xCC1C)"]
+  end
+
+  subgraph Dec["Pure-MoonBit LC3 Decoder & PLC"]
+    AD["Dual-End ArithDec<br/>or PLC Concealment (plc.mbt)"]
+    SYN["TNS Lattice Synthesis<br/>+ SNS MPVQ/IDCT Shaping"]
+    IMDCT["Mixed-Radix FFT / IMDCT<br/>Overlap-Add + Upsampling"]
+    LTPF["LTPF Fractional-Delay<br/>Pitch Postfilter"]
+    AD --> SYN --> IMDCT --> LTPF
+  end
+
+  subgraph Output["Audio Output / Container"]
+    PCMOut["PCM S16 / S24 / Float64<br/>WAV (16 / 24 / 32f)"]
+  end
+
+  PCMIn --> TD
+  PCMIn --> MDCT
+  RC --> LC3 --> AD
+  LTPF --> PCMOut
+```
+
+## Features (`0.2.8`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -58,7 +105,7 @@ let wav_bytes = parsed.decode_to_wav()
 ```bash
 moon run cmd/main                                    # End-to-end encode/decode/PLC/WAV24 demo
 moon run cmd/bench --release                         # 6-profile multi-target benchmark
-moon build cmd/wasm_demo --target wasm-gc --release  # 291.8 KB Wasm-GC, 0 host imports
+moon build cmd/wasm_demo --target wasm-gc --release  # 296 KB Wasm-GC, 0 host imports
 moon check --deny-warn
 moon info
 moon test --target wasm-gc --deny-warn
@@ -93,16 +140,22 @@ See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimi
 
 Note: Switching `ltpf_dot` in `ltpf.mbt` from `Int64` to exact IEEE-754 `Double` integer accumulation sped up 2000-frame JS `sr16k_10m_32k_mono` encoding from `3375.42 ms` to `806.83 ms` (**4.18x** speedup) while keeping all 6 checksums identical across C, `wasm-gc`, and `js`.
 
-## Browser Wasm-GC Audio Playground
+## Browser Wasm-GC Audio & Bitstream Workbench
 
 - **Live Demo (GitHub Pages)**: <https://liyun6666.github.io/moon_bluetooth_lc3_codec/>
-- **Local Preview**: Serve `docs/` over HTTP (e.g. `python -m http.server 8765 --directory docs`) in a WebAssembly GC-capable browser (Chrome 119+ / Edge 119+ / Firefox 120+ / Safari 18.2+) to encode/decode test signals, local `.wav`, or external `.lc3` files with adjustable bitrate, frame duration, and simulated PLC packet loss.
+- **Interactive Capabilities**:
+  - **One-click Bluetooth LE Audio & LC3plus presets**: 16 kHz LE Audio Voice, 48 kHz Auracast Media, 48 kHz / 2.5 ms LC3plus Gaming, and 6-frame consecutive packet-loss stress test.
+  - **Voiced formant speech, musical ADSR arpeggio, local audio upload, and live 2s microphone recording** (`getUserMedia`) encoded/decoded entirely inside client-side Wasm-GC (`0` host imports).
+  - **3-way A/B/C listening**: compare *Original PCM*, *LC3 + PLC Concealed*, and *Zero-Fill Dropped Baseline* to hear how `plc.mbt` bridges lost packets without harsh dropouts.
+  - **HiDPI waveform & 1024-pt Hann FFT spectrum analyzer**: toggle between full-duration view and `±25 ms` zoomed PLC boundary view with error-residual overlay, plus `dBFS` frequency spectrum showing LC3's normative 20 kHz coded bandwidth cap.
+  - **`.lc3` (`0xCC1C`) per-frame hex inspector, 16-bit / 24-bit / 32-bit float `.wav` export, and live in-browser Wasm-GC RTF benchmark**.
+- **Local Preview**: Serve `docs/` over HTTP (e.g. `python -m http.server 8765 --directory docs`) in a WebAssembly GC-capable browser (Chrome 119+ / Edge 119+ / Firefox 120+ / Safari 18.2+).
 
 ## Scope Boundaries & Release Notes
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
 - **CI & Package History Notes**:
-  - Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.2.7` (`106/106` tests across `wasm-gc`/`wasm`/`js`/`native`, `--deny-warn`, `.mbti` check, `actions/checkout@v7`).
+  - Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.2.8` (`106/106` tests across `wasm-gc`/`wasm`/`js`/`native`, `--deny-warn`, `.mbti` check, `actions/checkout@v7`).
   - Earlier Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are historical pre-rename snapshots of this single GitHub repository (`liyun6666/moon_bluetooth_lc3_codec`) and have been marked deprecated on Mooncakes.
 
 ## Documentation

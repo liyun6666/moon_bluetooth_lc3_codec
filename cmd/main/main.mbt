@@ -62,6 +62,18 @@ fn compute_snr_db(
 }
 
 ///|
+fn fmt_2dp(v : Double) -> String {
+  let neg = v < 0.0
+  let av = if neg { -v } else { v }
+  let scaled = (av * 100.0 + 0.5).to_int()
+  let whole = scaled / 100
+  let frac = scaled % 100
+  let sign = if neg { "-" } else { "" }
+  let pad = if frac < 10 { "0" } else { "" }
+  "\{sign}\{whole}.\{pad}\{frac}"
+}
+
+///|
 fn main {
   // 1. Decode embedded real google/liblc3 `elc3` bitstream (16 kHz, 10 ms, 32 kbps mono)
   let sample_lc3 = bytes_from_ints([
@@ -89,12 +101,14 @@ fn main {
     let hdr = ref_lc3.header
     let (ref_pcm, ref_hz, ref_plc) = ref_lc3.decode_pcm_s16()
     let ref_wav = ref_lc3.decode_to_wav()
-    println("moon_bluetooth_lc3_codec 0.2.7 codec demo")
+    println("================================================================")
+    println("  moon_bluetooth_lc3_codec 0.2.8 — End-to-End LC3 Codec Suite")
+    println("================================================================")
     println(
-      "[1] google/liblc3 stream decode: \{hdr.sample_rate.to_hz()} Hz, \{hdr.frame_duration.to_us()} us, \{hdr.bitrate} bps, \{ref_lc3.frames.length()} frames",
+      "[1] google/liblc3 stream decode  : \{hdr.sample_rate.to_hz()} Hz | \{hdr.frame_duration.to_us()} us | \{hdr.bitrate} bps | \{ref_lc3.frames.length()} frames",
     )
     println(
-      "    decoded \{ref_pcm.length()} samples @ \{ref_hz} Hz (plc=\{ref_plc}), rms=\{compute_rms(ref_pcm)}, wav_bytes=\{ref_wav.length()}",
+      "    -> \{ref_pcm.length()} samples @ \{ref_hz} Hz | PLC=\{ref_plc} | RMS=\{compute_rms(ref_pcm)} | WAV=\{ref_wav.length()} B",
     )
     // 2. Full pure-MoonBit encode -> .lc3 -> parse -> decode -> WAV roundtrip
     let pi = 3.14159265358979323846
@@ -118,10 +132,10 @@ fn main {
     let raw_bytes = n_samples * 2
     let ratio = raw_bytes.to_double() / lc3_bin.length().to_double()
     println(
-      "[2] pure-MoonBit WAV->.lc3->WAV roundtrip: \{n_samples} samples @ \{rt_hz} Hz (32 kbps, 10 ms)",
+      "[2] pure-MoonBit WAV<->.lc3      : \{n_samples} samples @ \{rt_hz} Hz | 32000 bps | 10 ms",
     )
     println(
-      "    raw_pcm=\{raw_bytes} B -> lc3=\{lc3_bin.length()} B (\{ratio}x compression), wav=\{rt_wav.length()} B, plc=\{rt_plc}, snr=\{snr} dB",
+      "    -> PCM \{raw_bytes} B -> LC3 \{lc3_bin.length()} B (\{fmt_2dp(ratio)}x) -> WAV \{rt_wav.length()} B | PLC=\{rt_plc} | SNR=\{fmt_2dp(snr)} dB",
     )
     // 3. Simulate 2 consecutive lost frames and verify PLC concealment & clean recovery
     let dec = @lc3.Decoder::new(Dt10m, Sr16k)
@@ -141,7 +155,7 @@ fn main {
       }
     }
     println(
-      "[3] packet loss simulation (drop frames 3 & 4): ok_frames=\{ok_cnt}, plc_frames=\{plc_cnt}",
+      "[3] single-channel PLC recovery  : dropped frames [3, 4] | decoded=\{ok_cnt} | concealed=\{plc_cnt}",
     )
     // 4. Stereo 5 ms (LC3plus non-HR) MultiChannelEncoder / MultiChannelDecoder + block PLC
     let menc = @lc3.MultiChannelEncoder::new(Dt5m, Sr48k, 2)
@@ -164,7 +178,7 @@ fn main {
       }
     }
     println(
-      "[4] stereo 48 kHz / 5 ms / 192 kbps multi-channel + block PLC: 6 blocks (\{blk_bytes} B/block), concealed_channels=\{mc_plc}",
+      "[4] stereo LC3plus 5 ms + PLC    : 48000 Hz | 192000 bps | 6 blocks (\{blk_bytes} B/blk) | concealed_ch=\{mc_plc}",
     )
     // 5. 24-bit PCM WAV -> Lc3File::from_wav -> 24-bit WAV & 32-bit IEEE float WAV
     let s24_in : FixedArray[Int32] = FixedArray::makei(480, fn(i) {
@@ -176,8 +190,9 @@ fn main {
     let wav24_out = lc3_24.decode_to_wav_s24()
     let wavf32_out = lc3_24.decode_to_wav_f32()
     println(
-      "[5] 24-bit WAV & 32-bit IEEE float WAV transcoding: in_wav24=\{wav24_in.length()} B -> lc3=\{lc3_24.to_bytes().length()} B -> out_wav24=\{wav24_out.length()} B, out_wavf32=\{wavf32_out.length()} B",
+      "[5] 24-bit & IEEE float32 WAV    : in_s24=\{wav24_in.length()} B -> lc3=\{lc3_24.to_bytes().length()} B -> out_s24=\{wav24_out.length()} B | out_f32=\{wavf32_out.length()} B",
     )
+    println("================================================================")
   } catch {
     e => println("Error: \{@debug.to_string(e)}")
   }

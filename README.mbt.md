@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `wasm`, `js`, and `native` targets.
 
-## Features (`0.2.7`)
+## Features (`0.2.8`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -68,7 +68,7 @@ fn transcode_wav_roundtrip(
 ```bash
 moon run cmd/main                                    # End-to-end encode/decode/PLC/WAV24 demo
 moon run cmd/bench --release                         # 6-profile multi-target benchmark
-moon build cmd/wasm_demo --target wasm-gc --release  # 291.8 KB Wasm-GC, 0 host imports
+moon build cmd/wasm_demo --target wasm-gc --release  # 296 KB Wasm-GC, 0 host imports
 moon check --deny-warn
 moon info
 moon test --target wasm-gc --deny-warn
@@ -91,15 +91,16 @@ See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimi
 - **`wasm-gc` (289,923 bytes, 0 host imports)**: encode `26.6x-75.4x RT` (`RTF 0.0133-0.0375`, 2.8x-7.2x vs C `-O2`), decode `76.5x-262.3x RT` (`RTF 0.0038-0.0131`, 2.4x-6.1x vs C `-O2`).
 - **`js` (481,876 bytes)**: encode `7.9x-30.9x RT` (`RTF 0.0324-0.1265`, 2.3x-4.1x slower than `wasm-gc` after `ltpf_dot` `Double` optimization — 4.18x faster than `0.2.0`), decode `29.5x-147.4x RT`.
 
-## Browser Wasm-GC Audio Playground
+## Browser Wasm-GC Audio & Bitstream Workbench
 
 - **Live Demo (GitHub Pages)**: <https://liyun6666.github.io/moon_bluetooth_lc3_codec/>
+- **Capabilities**: LE Audio / Auracast / LC3plus presets, voiced formant & musical arpeggio synthesis, live microphone recording, 3-way A/B/C listening (Original vs LC3+PLC vs Zero-Fill Drop), HiDPI PLC-zoomed waveform & 1024-pt FFT spectrum analyzer, `.lc3` per-frame hex inspector, 16/24/32f `.wav` export, and live in-browser Wasm-GC RTF benchmark.
 - **Local Preview**: Open `docs/index.html` over HTTP (e.g. `python -m http.server 8765 --directory docs`) in a WebAssembly GC-capable browser (Chrome 119+ / Edge 119+ / Firefox 120+ / Safari 18.2+).
 
 ## Scope Boundaries & Release Notes
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
-- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.2.7`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository and have been marked deprecated.
+- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.2.8`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository and have been marked deprecated.
 
 ## References & Attribution
 
