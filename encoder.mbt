@@ -37,6 +37,11 @@ struct Encoder {
   attdet : AttDetState
   ltpf : LtpfAnalysis
   spec : SpecAnalysis
+  mdct_buf : MdctScratch
+  sns_buf : SnsEncScratch
+  tns_buf : TnsEncScratch
+  eb_buf : FixedArray[Double]
+  bits_buf : BitWriter
   xt_off : Int32
   xs_off : Int32
   xd_off : Int32
@@ -49,6 +54,16 @@ struct Encoder {
 ///
 /// `sr_pcm` optionally enables input downsampling from a higher supported PCM
 /// rate (`sr_pcm >= sr`).
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let enc = @moon_bluetooth_lc3_codec.Encoder::new(Dt10m, Sr16k)
+///   let pcm = FixedArray::make(enc.frame_samples(), 0)
+///   let frame = enc.encode_s16(pcm, 40)
+///   assert_eq(frame.length(), 40)
+/// }
+/// ```
 pub fn Encoder::new(
   dt : FrameDuration,
   sr : SampleRate,
@@ -72,6 +87,11 @@ pub fn Encoder::new(
     attdet: AttDetState::new(),
     ltpf: LtpfAnalysis::new(),
     spec: SpecAnalysis::new(),
+    mdct_buf: MdctScratch::new(ns),
+    sns_buf: SnsEncScratch::new(),
+    tns_buf: TnsEncScratch::new(),
+    eb_buf: FixedArray::make(LC3_MAX_BANDS, 0.0),
+    bits_buf: BitWriter::new(LC3_MAX_FRAME_BYTES),
     xt_off: nt,
     xs_off: 0,
     xd_off: ns,
@@ -202,8 +222,11 @@ fn Encoder::encode_core(self : Encoder, nbytes : Int32) -> Bytes raise Lc3Error 
     self.xt[i] = self.xt[self.xt_off + ns - nt + i]
   }
   // Spectral analysis
-  let eb : FixedArray[Double] = FixedArray::make(LC3_MAX_BANDS, 0.0)
-  mdct_forward(
+  let eb = self.eb_buf
+  for i = 0; i < LC3_MAX_BANDS; i = i + 1 {
+    eb[i] = 0.0
+  }
+  mdct_forward_scratch(
     self.dt,
     self.sr_pcm,
     self.sr,
@@ -213,6 +236,7 @@ fn Encoder::encode_core(self : Encoder, nbytes : Int32) -> Bytes raise Lc3Error 
     self.xd_off,
     self.x,
     self.xs_off,
+    self.mdct_buf,
   )
   let nn_flag = energy_compute(self.dt, self.sr, self.x, self.xs_off, eb)
   let ltpf_final : LtpfData = if nn_flag || self.ltpf_bypass {
@@ -221,7 +245,7 @@ fn Encoder::encode_core(self : Encoder, nbytes : Int32) -> Bytes raise Lc3Error 
     ltpf_data
   }
   let bw = bwdet_run(self.dt, self.sr, eb)
-  let sns = sns_analyze(
+  let sns = sns_analyze_scratch(
     self.dt,
     self.sr,
     eb,
@@ -230,8 +254,17 @@ fn Encoder::encode_core(self : Encoder, nbytes : Int32) -> Bytes raise Lc3Error 
     self.xs_off,
     self.x,
     self.xs_off,
+    self.sns_buf,
   )
-  let tns = tns_analyze(self.dt, bw, nn_flag, nbytes, self.x, self.xs_off)
+  let tns = tns_analyze_scratch(
+    self.dt,
+    bw,
+    nn_flag,
+    nbytes,
+    self.x,
+    self.xs_off,
+    self.tns_buf,
+  )
   let spec = spec_analyze(
     self.dt,
     self.sr,
@@ -243,7 +276,8 @@ fn Encoder::encode_core(self : Encoder, nbytes : Int32) -> Bytes raise Lc3Error 
     self.xs_off,
   )
   // Bitstream packing
-  let bits = BitWriter::new(nbytes)
+  let bits = self.bits_buf
+  bits.reset(nbytes)
   bwdet_put_bw(bits, self.sr, bw)
   spec_put_side(bits, self.dt, self.sr, spec)
   tns_put_data(bits, tns)

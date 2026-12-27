@@ -38,6 +38,9 @@ struct Decoder {
   sr_pcm : SampleRate
   ltpf : LtpfSynthesis
   plc : PlcState
+  mdct_buf : MdctScratch
+  sns_buf : SnsDecScratch
+  tns_rc : FixedArray[Double]
   xh_off : Int32
   mut xs_off : Int32
   xd_off : Int32
@@ -50,6 +53,15 @@ struct Decoder {
 ///
 /// `sr_pcm` optionally upsamples decoded PCM output to a higher supported rate
 /// (`sr_pcm >= sr`).
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let dec = @moon_bluetooth_lc3_codec.Decoder::new(Dt10m, Sr16k)
+///   let out = FixedArray::make(dec.frame_samples(), 0)
+///   assert_eq(dec.decode_plc_s16(out), PlcConcealed)
+/// }
+/// ```
 pub fn Decoder::new(
   dt : FrameDuration,
   sr : SampleRate,
@@ -72,6 +84,9 @@ pub fn Decoder::new(
     sr_pcm: out_sr,
     ltpf: LtpfSynthesis::new(),
     plc: PlcState::new(),
+    mdct_buf: MdctScratch::new(ns),
+    sns_buf: SnsDecScratch::new(),
+    tns_rc: FixedArray::make(16, 0.0),
     xh_off: 0,
     xs_off: nh,
     xd_off: nh + ns,
@@ -165,8 +180,15 @@ fn Decoder::synthesize(
   match side {
     Some(s) => {
       self.plc.suspend()
-      tns_synthesize(self.dt, s.bw, s.tns, self.x, self.xs_off)
-      sns_synthesize(
+      tns_synthesize_scratch(
+        self.dt,
+        s.bw,
+        s.tns,
+        self.x,
+        self.xs_off,
+        self.tns_rc,
+      )
+      sns_synthesize_scratch(
         self.dt,
         self.sr,
         s.sns,
@@ -174,11 +196,12 @@ fn Decoder::synthesize(
         self.xs_off,
         self.x,
         self.xg_off,
+        self.sns_buf,
       )
       for i = ne; i < ns; i = i + 1 {
         self.x[self.xg_off + i] = 0.0
       }
-      mdct_inverse(
+      mdct_inverse_scratch(
         self.dt,
         self.sr_pcm,
         self.sr,
@@ -188,6 +211,7 @@ fn Decoder::synthesize(
         self.xd_off,
         self.x,
         self.xs_off,
+        self.mdct_buf,
       )
     }
     None => {
@@ -202,7 +226,7 @@ fn Decoder::synthesize(
       for i = ne; i < ns; i = i + 1 {
         self.x[self.xs_off + i] = 0.0
       }
-      mdct_inverse(
+      mdct_inverse_scratch(
         self.dt,
         self.sr_pcm,
         self.sr,
@@ -212,6 +236,7 @@ fn Decoder::synthesize(
         self.xd_off,
         self.x,
         self.xs_off,
+        self.mdct_buf,
       )
     }
   }

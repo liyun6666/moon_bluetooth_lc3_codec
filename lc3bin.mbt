@@ -428,6 +428,21 @@ pub fn Lc3File::from_wav(
 ///
 /// Non-LC3 sample rates (or rates below `sr`) are automatically converted to the
 /// target LC3 sample rate via the Blackman-Harris windowed-sinc polyphase resampler.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let wav = @moon_bluetooth_lc3_codec.encode_wav_s16(
+///     FixedArray::make(441, 0),
+///     44100,
+///     1,
+///   )
+///   let lc3 = @moon_bluetooth_lc3_codec.Lc3File::from_wav_auto(wav, Dt10m, 64000)
+///   let raw = lc3.to_bytes()
+///   let magic = raw[0].to_int() | (raw[1].to_int() << 8)
+///   assert_eq(magic, @moon_bluetooth_lc3_codec.LC3_FILE_MAGIC)
+/// }
+/// ```
 pub fn Lc3File::from_wav_auto(
   wav_bytes : Bytes,
   dt : FrameDuration,

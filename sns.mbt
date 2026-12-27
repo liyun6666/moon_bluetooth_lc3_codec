@@ -89,25 +89,120 @@ let dct16_m : FixedArray[Double] = [
 ]
 
 ///|
+let dct16_mt : FixedArray[Double] = FixedArray::makei(256, fn(k) {
+  let i = k / 16
+  let j = k % 16
+  dct16_m[j * 16 + i]
+})
+
+///|
+let sns_tilt_table : FixedArray[Double] = FixedArray::makei(5 * LC3_MAX_BANDS, fn(
+  idx,
+) {
+  let sr_i = idx / LC3_MAX_BANDS
+  let i = idx % LC3_MAX_BANDS
+  let g_tilt = (14 + 4 * sr_i).to_double()
+  @math.pow(10.0, i.to_double() * g_tilt / 630.0)
+})
+
+///|
+let sns_floor_min : Double = @math.pow(2.0, -32.0)
+
+///|
+priv struct SnsEncScratch {
+  scf : FixedArray[Double]
+  e : FixedArray[Double]
+  r : FixedArray[Double]
+  x : FixedArray[Double]
+  xm : FixedArray[Double]
+  c0 : FixedArray[Int32]
+  c1 : FixedArray[Int32]
+  c2 : FixedArray[Int32]
+  c3 : FixedArray[Int32]
+  cn0 : FixedArray[Double]
+  cn1 : FixedArray[Double]
+  cn2 : FixedArray[Double]
+  cn3 : FixedArray[Double]
+  ce : FixedArray[Double]
+  shaping_scf : FixedArray[Double]
+}
+
+///|
+fn SnsEncScratch::new() -> SnsEncScratch {
+  {
+    scf: FixedArray::make(16, 0.0),
+    e: FixedArray::make(LC3_MAX_BANDS, 0.0),
+    r: FixedArray::make(16, 0.0),
+    x: FixedArray::make(16, 0.0),
+    xm: FixedArray::make(16, 0.0),
+    c0: FixedArray::make(16, 0),
+    c1: FixedArray::make(16, 0),
+    c2: FixedArray::make(16, 0),
+    c3: FixedArray::make(16, 0),
+    cn0: FixedArray::make(16, 0.0),
+    cn1: FixedArray::make(16, 0.0),
+    cn2: FixedArray::make(16, 0.0),
+    cn3: FixedArray::make(16, 0.0),
+    ce: FixedArray::make(2, 0.0),
+    shaping_scf: FixedArray::make(LC3_MAX_BANDS, 0.0),
+  }
+}
+
+///|
+priv struct SnsDecScratch {
+  c : FixedArray[Int32]
+  cn : FixedArray[Double]
+  scf : FixedArray[Double]
+  shaping_scf : FixedArray[Double]
+}
+
+///|
+fn SnsDecScratch::new() -> SnsDecScratch {
+  {
+    c: FixedArray::make(16, 0),
+    cn: FixedArray::make(16, 0.0),
+    scf: FixedArray::make(16, 0.0),
+    shaping_scf: FixedArray::make(LC3_MAX_BANDS, 0.0),
+  }
+}
+
+///|
+fn dct16_row_dot(
+  row_mat : FixedArray[Double],
+  row : Int32,
+  x : FixedArray[Double],
+) -> Double {
+  let mut acc = 0.0
+  acc += x[0] * row_mat[row]
+  acc += x[1] * row_mat[row + 1]
+  acc += x[2] * row_mat[row + 2]
+  acc += x[3] * row_mat[row + 3]
+  acc += x[4] * row_mat[row + 4]
+  acc += x[5] * row_mat[row + 5]
+  acc += x[6] * row_mat[row + 6]
+  acc += x[7] * row_mat[row + 7]
+  acc += x[8] * row_mat[row + 8]
+  acc += x[9] * row_mat[row + 9]
+  acc += x[10] * row_mat[row + 10]
+  acc += x[11] * row_mat[row + 11]
+  acc += x[12] * row_mat[row + 12]
+  acc += x[13] * row_mat[row + 13]
+  acc += x[14] * row_mat[row + 14]
+  acc += x[15] * row_mat[row + 15]
+  acc
+}
+
+///|
 fn dct16_forward(x : FixedArray[Double], y : FixedArray[Double]) -> Unit {
   for i = 0; i < 16; i = i + 1 {
-    let mut acc = 0.0
-    for j = 0; j < 16; j = j + 1 {
-      acc += x[j] * dct16_m[j * 16 + i]
-    }
-    y[i] = acc
+    y[i] = dct16_row_dot(dct16_mt, i * 16, x)
   }
 }
 
 ///|
 fn dct16_inverse(x : FixedArray[Double], y : FixedArray[Double]) -> Unit {
   for i = 0; i < 16; i = i + 1 {
-    let mut acc = 0.0
-    let row = i * 16
-    for j = 0; j < 16; j = j + 1 {
-      acc += x[j] * dct16_m[row + j]
-    }
-    y[i] = acc
+    y[i] = dct16_row_dot(dct16_m, i * 16, x)
   }
 }
 
@@ -333,14 +428,14 @@ fn sns_enumerate(
 }
 
 ///|
-fn sns_compute_scale_factors(
+fn sns_compute_scale_factors_buf(
   dt : FrameDuration,
   sr : SampleRate,
   eb : FixedArray[Double],
   att : Bool,
   scf : FixedArray[Double],
+  e : FixedArray[Double],
 ) -> Unit {
-  let e : FixedArray[Double] = FixedArray::make(LC3_MAX_BANDS, 0.0)
   let table_idx = dt.index() * 5 + sr.index()
   let nb = num_bands_table[table_idx]
   let n4 = if nb < 32 { 32 % nb } else { 0 }
@@ -364,13 +459,13 @@ fn sns_compute_scale_factors(
   for k = 0; k < rem; k = k + 1 {
     e[dst0 + k] = eb[src0 + k]
   }
-  let g_tilt = (14 + 4 * sr.index()).to_double()
+  let tilt_base = sr.index() * LC3_MAX_BANDS
   let mut e_prev = e[0]
   let mut e_cur = e[0]
   let mut e_sum = 0.0
   for i = 0; i < LC3_MAX_BANDS; i = i + 1 {
     let e_next = if i + 1 < LC3_MAX_BANDS { e[i + 1] } else { e_cur }
-    let ge = @math.pow(10.0, i.to_double() * g_tilt / 630.0)
+    let ge = sns_tilt_table[tilt_base + i]
     let v = (e_prev * 0.25 + e_cur * 0.5 + e_next * 0.25) * ge
     e[i] = v
     e_sum += v
@@ -378,8 +473,11 @@ fn sns_compute_scale_factors(
     e_cur = e_next
   }
   let floor_a = e_sum * (1.0e-4 / 64.0)
-  let floor_min = @math.pow(2.0, -32.0)
-  let noise_floor = if floor_a > floor_min { floor_a } else { floor_min }
+  let noise_floor = if floor_a > sns_floor_min {
+    floor_a
+  } else {
+    sns_floor_min
+  }
   let inv_ln2 = 1.0 / 0.69314718055994530942
   for i = 0; i < LC3_MAX_BANDS; i = i + 1 {
     let v = if e[i] > noise_floor { e[i] } else { noise_floor }
@@ -504,13 +602,14 @@ fn sns_add_pulse(
 }
 
 ///|
-fn sns_quantize(
+fn sns_quantize_buf(
   scf : FixedArray[Double],
   lfcb_idx : Int32,
   hfcb_idx : Int32,
+  sc : SnsEncScratch,
 ) -> (FixedArray[Int32], FixedArray[Double], Int32, Int32) {
-  let r : FixedArray[Double] = FixedArray::make(16, 0.0)
-  let x : FixedArray[Double] = FixedArray::make(16, 0.0)
+  let r = sc.r
+  let x = sc.x
   let lf_off = lfcb_idx * 8
   let hf_off = hfcb_idx * 8
   for i = 0; i < 8; i = i + 1 {
@@ -518,7 +617,7 @@ fn sns_quantize(
     r[8 + i] = scf[8 + i] - sns_hfcb[hf_off + i]
   }
   dct16_forward(r, x)
-  let xm : FixedArray[Double] = FixedArray::make(16, 0.0)
+  let xm = sc.xm
   let mut xm_sum = 0.0
   for i = 0; i < 16; i = i + 1 {
     let v = x[i].abs()
@@ -527,11 +626,13 @@ fn sns_quantize(
   }
   let denom = if xm_sum > 1.0e-31 { xm_sum } else { 1.0e-31 }
   let proj = 5.0 / denom
-  let c0 : FixedArray[Int32] = FixedArray::make(16, 0)
-  let c1 : FixedArray[Int32] = FixedArray::make(16, 0)
-  let c2 : FixedArray[Int32] = FixedArray::make(16, 0)
-  let c3 : FixedArray[Int32] = FixedArray::make(16, 0)
-  let ce : FixedArray[Double] = [0.0, 0.0]
+  let c0 = sc.c0
+  let c1 = sc.c1
+  let c2 = sc.c2
+  let c3 = sc.c3
+  let ce = sc.ce
+  ce[0] = 0.0
+  ce[1] = 0.0
   let mut npulses = 0
   for i = 0; i < 16; i = i + 1 {
     let p = (xm[i] * proj).floor().to_int()
@@ -562,12 +663,7 @@ fn sns_quantize(
   }
   sns_add_pulse(xm, 10, c0, 10, 6, 0, 1, ce)
   let cands : FixedArray[FixedArray[Int32]] = [c0, c1, c2, c3]
-  let cns : FixedArray[FixedArray[Double]] = [
-    FixedArray::make(16, 0.0),
-    FixedArray::make(16, 0.0),
-    FixedArray::make(16, 0.0),
-    FixedArray::make(16, 0.0),
-  ]
+  let cns : FixedArray[FixedArray[Double]] = [sc.cn0, sc.cn1, sc.cn2, sc.cn3]
   for ic = 0; ic < 4; ic = ic + 1 {
     for j = 0; j < 16; j = j + 1 {
       if x[j] < 0.0 {
@@ -607,7 +703,7 @@ fn sns_quantize(
 }
 
 ///|
-fn sns_spectral_shaping(
+fn sns_spectral_shaping_buf(
   dt : FrameDuration,
   sr : SampleRate,
   scf_q : FixedArray[Double],
@@ -616,8 +712,8 @@ fn sns_spectral_shaping(
   x_off : Int32,
   y : FixedArray[Double],
   y_off : Int32,
+  scf : FixedArray[Double],
 ) -> Unit {
-  let scf : FixedArray[Double] = FixedArray::make(LC3_MAX_BANDS, 0.0)
   let mut s0 = 0.0
   let mut s1 = if inv { -scf_q[0] } else { scf_q[0] }
   scf[0] = s1
@@ -665,7 +761,7 @@ fn sns_spectral_shaping(
 }
 
 ///|
-fn sns_analyze(
+fn sns_analyze_scratch(
   dt : FrameDuration,
   sr : SampleRate,
   eb : FixedArray[Double],
@@ -674,32 +770,29 @@ fn sns_analyze(
   x_off : Int32,
   y : FixedArray[Double],
   y_off : Int32,
+  sc : SnsEncScratch,
 ) -> SnsData {
-  let scf : FixedArray[Double] = FixedArray::make(16, 0.0)
-  sns_compute_scale_factors(dt, sr, eb, att, scf)
-  let (lfcb, hfcb) = sns_resolve_codebooks(scf)
-  let (c, cn, shape, gain) = sns_quantize(scf, lfcb, hfcb)
-  sns_unquantize(lfcb, hfcb, cn, shape, gain, scf)
+  sns_compute_scale_factors_buf(dt, sr, eb, att, sc.scf, sc.e)
+  let (lfcb, hfcb) = sns_resolve_codebooks(sc.scf)
+  let (c, cn, shape, gain) = sns_quantize_buf(sc.scf, lfcb, hfcb, sc)
+  sns_unquantize(lfcb, hfcb, cn, shape, gain, sc.scf)
   let (idx_a, ls_a, idx_b, ls_b) = sns_enumerate(shape, c)
-  sns_spectral_shaping(dt, sr, scf, false, x, x_off, y, y_off)
+  sns_spectral_shaping_buf(
+    dt,
+    sr,
+    sc.scf,
+    false,
+    x,
+    x_off,
+    y,
+    y_off,
+    sc.shaping_scf,
+  )
   { lfcb, hfcb, shape, gain, idx_a, idx_b, ls_a, ls_b, }
 }
 
 ///|
-fn sns_spectral_shaping_inv(
-  dt : FrameDuration,
-  sr : SampleRate,
-  scf_q : FixedArray[Double],
-  x : FixedArray[Double],
-  x_off : Int32,
-  y : FixedArray[Double],
-  y_off : Int32,
-) -> Unit {
-  sns_spectral_shaping(dt, sr, scf_q, true, x, x_off, y, y_off)
-}
-
-///|
-fn sns_synthesize(
+fn sns_synthesize_scratch(
   dt : FrameDuration,
   sr : SampleRate,
   data : SnsData,
@@ -707,12 +800,20 @@ fn sns_synthesize(
   x_off : Int32,
   y : FixedArray[Double],
   y_off : Int32,
+  sc : SnsDecScratch,
 ) -> Unit {
-  let c : FixedArray[Int32] = FixedArray::make(16, 0)
-  let cn : FixedArray[Double] = FixedArray::make(16, 0.0)
-  let scf : FixedArray[Double] = FixedArray::make(16, 0.0)
-  sns_deenumerate(data, c)
-  sns_normalize(c, cn)
-  sns_unquantize(data.lfcb, data.hfcb, cn, data.shape, data.gain, scf)
-  sns_spectral_shaping_inv(dt, sr, scf, x, x_off, y, y_off)
+  sns_deenumerate(data, sc.c)
+  sns_normalize(sc.c, sc.cn)
+  sns_unquantize(data.lfcb, data.hfcb, sc.cn, data.shape, data.gain, sc.scf)
+  sns_spectral_shaping_buf(
+    dt,
+    sr,
+    sc.scf,
+    true,
+    x,
+    x_off,
+    y,
+    y_off,
+    sc.shaping_scf,
+  )
 }

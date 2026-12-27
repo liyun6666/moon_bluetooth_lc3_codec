@@ -25,7 +25,7 @@
 ///|
 priv struct BitWriter {
   data : FixedArray[Byte]
-  len : Int32
+  mut len : Int32
   mut p_fw : Int32
   mut p_bw : Int32
   mut accu_v : UInt32
@@ -55,14 +55,25 @@ fn BitWriter::new(nbytes : Int32) -> BitWriter {
 }
 
 ///|
-fn BitWriter::ac_range_bits(self : BitWriter) -> Int32 {
-  let mut r = self.ac_range
-  let mut nbits = 0
-  while r != 0U {
-    r = r >> 1
-    nbits += 1
+fn BitWriter::reset(self : BitWriter, nbytes : Int32) -> Unit {
+  for i = 0; i < nbytes; i = i + 1 {
+    self.data[i] = b'\x00'
   }
-  nbits
+  self.len = nbytes
+  self.p_fw = 0
+  self.p_bw = nbytes
+  self.accu_v = 0U
+  self.accu_n = 0
+  self.ac_low = 0U
+  self.ac_range = 0xFFFFFFU
+  self.ac_cache = -1
+  self.ac_carry = 0
+  self.ac_carry_count = 0
+}
+
+///|
+fn BitWriter::ac_range_bits(self : BitWriter) -> Int32 {
+  32 - self.ac_range.clz()
 }
 
 ///|

@@ -25,6 +25,7 @@ priv struct DemoState {
   in_pcm : Array[Int32]
   in_lc3 : Array[Byte]
   in_wav : Array[Byte]
+  mut cached_lc3 : @lc3.Lc3File?
   mut last_drop_start : Int32
   mut last_drop_count : Int32
   mut out_lc3 : Bytes
@@ -58,6 +59,7 @@ let state : DemoState = {
   in_pcm: [],
   in_lc3: [],
   in_wav: [],
+  cached_lc3: None,
   last_drop_start: 0,
   last_drop_count: 0,
   out_lc3: Bytes::make(0, b'\x00'),
@@ -105,9 +107,48 @@ pub fn lc3_demo_reset_pcm(
 }
 
 ///|
+fn get_parsed_lc3() -> @lc3.Lc3File raise @lc3.Lc3Error {
+  match state.cached_lc3 {
+    Some(f) => f
+    None => {
+      let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
+      let f = @lc3.Lc3File::parse(raw)
+      state.cached_lc3 = Some(f)
+      f
+    }
+  }
+}
+
+///|
 #export_name("lc3_demo_push_pcm")
 pub fn lc3_demo_push_pcm(sample : Int32) -> Unit {
   state.in_pcm.push(@lc3.sat16(sample))
+}
+
+///|
+#export_name("lc3_demo_push_pcm_s16x2")
+pub fn lc3_demo_push_pcm_s16x2(packed : Int32, count : Int32) -> Unit {
+  if count >= 1 {
+    let lo = packed & 0xFFFF
+    state.in_pcm.push(if lo >= 32768 { lo - 65536 } else { lo })
+  }
+  if count >= 2 {
+    let hi = (packed >> 16) & 0xFFFF
+    state.in_pcm.push(if hi >= 32768 { hi - 65536 } else { hi })
+  }
+}
+
+///|
+#export_name("lc3_demo_get_pcm_s16x2")
+pub fn lc3_demo_get_pcm_s16x2(i : Int32) -> Int32 {
+  let len = state.out_pcm.length()
+  let s0 = if i >= 0 && i < len { state.out_pcm[i] & 0xFFFF } else { 0 }
+  let s1 = if i + 1 >= 0 && i + 1 < len {
+    state.out_pcm[i + 1] & 0xFFFF
+  } else {
+    0
+  }
+  s0 | (s1 << 16)
 }
 
 ///|
@@ -130,6 +171,7 @@ pub fn lc3_demo_encode() -> Int32 {
     for i = 0; i < raw.length(); i = i + 1 {
       state.in_lc3.push(raw[i])
     }
+    state.cached_lc3 = Some(file)
     state.out_sr = file.header.sample_rate.to_hz()
     state.out_ch = file.header.channels
     state.out_bitrate = file.header.bitrate
@@ -155,12 +197,14 @@ pub fn lc3_demo_get_lc3_byte(i : Int32) -> Int32 {
 #export_name("lc3_demo_reset_lc3")
 pub fn lc3_demo_reset_lc3() -> Unit {
   state.in_lc3.clear()
+  state.cached_lc3 = None
 }
 
 ///|
 #export_name("lc3_demo_push_lc3_byte")
 pub fn lc3_demo_push_lc3_byte(b : Int32) -> Unit {
   state.in_lc3.push((b & 0xFF).to_byte())
+  state.cached_lc3 = None
 }
 
 ///|
@@ -170,8 +214,7 @@ pub fn lc3_demo_decode_with_plc(
   drop_count : Int32,
 ) -> Int32 {
   try {
-    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
-    let lc3 = @lc3.Lc3File::parse(raw)
+    let lc3 = get_parsed_lc3()
     let hdr = lc3.header
     state.out_sr = hdr.sample_rate.to_hz()
     state.out_ch = hdr.channels
@@ -293,8 +336,7 @@ pub fn lc3_demo_build_wav() -> Int32 {
 #export_name("lc3_demo_build_wav_s24")
 pub fn lc3_demo_build_wav_s24() -> Int32 {
   try {
-    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
-    let lc3 = @lc3.Lc3File::parse(raw)
+    let lc3 = get_parsed_lc3()
     let hdr = lc3.header
     let ch = hdr.channels
     let mdec = @lc3.MultiChannelDecoder::new(
@@ -355,8 +397,7 @@ pub fn lc3_demo_build_wav_s24() -> Int32 {
 #export_name("lc3_demo_build_wav_f32")
 pub fn lc3_demo_build_wav_f32() -> Int32 {
   try {
-    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
-    let lc3 = @lc3.Lc3File::parse(raw)
+    let lc3 = get_parsed_lc3()
     let hdr = lc3.header
     let ch = hdr.channels
     let mdec = @lc3.MultiChannelDecoder::new(
@@ -457,6 +498,7 @@ pub fn lc3_demo_push_lc3_u32(word : Int32, valid_bytes : Int32) -> Unit {
   for k = 0; k < n; k = k + 1 {
     state.in_lc3.push(((word >> (k * 8)) & 0xFF).to_byte())
   }
+  state.cached_lc3 = None
 }
 
 ///|
@@ -507,6 +549,7 @@ pub fn lc3_demo_encode_wav_auto(
     for i = 0; i < raw.length(); i = i + 1 {
       state.in_lc3.push(raw[i])
     }
+    state.cached_lc3 = Some(file)
     state.out_sr = file.header.sample_rate.to_hz()
     state.out_ch = file.header.channels
     state.out_bitrate = file.header.bitrate
@@ -522,8 +565,7 @@ pub fn lc3_demo_encode_wav_auto(
 #export_name("lc3_demo_build_wav_rate")
 pub fn lc3_demo_build_wav_rate(out_hz : Int32, bit_depth : Int32) -> Int32 {
   try {
-    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
-    let lc3 = @lc3.Lc3File::parse(raw)
+    let lc3 = get_parsed_lc3()
     let hdr = lc3.header
     let target_hz = if out_hz > 0 { out_hz } else { hdr.sample_rate.to_hz() }
     if state.last_drop_count <= 0 {
@@ -596,8 +638,7 @@ pub fn lc3_demo_build_wav_rate(out_hz : Int32, bit_depth : Int32) -> Int32 {
 #export_name("lc3_demo_probe_frame")
 pub fn lc3_demo_probe_frame(frame_idx : Int32, ch_idx : Int32) -> Int32 {
   try {
-    let raw = Bytes::makei(state.in_lc3.length(), fn(i) { state.in_lc3[i] })
-    let lc3 = @lc3.Lc3File::parse(raw)
+    let lc3 = get_parsed_lc3()
     let hdr = lc3.header
     if frame_idx < 0 ||
       frame_idx >= lc3.frames.length() ||
@@ -782,6 +823,39 @@ pub fn lc3_demo_bench_dec(
       sum += plc + out[0]
     }
     sum
+  } catch {
+    _ => -1
+  }
+}
+
+///|
+#export_name("lc3_demo_bench_resample")
+pub fn lc3_demo_bench_resample(
+  in_hz : Int32,
+  out_hz : Int32,
+  ch : Int32,
+  frames_per_chunk : Int32,
+  nchunks : Int32,
+) -> Int32 {
+  try {
+    let chunk : FixedArray[Double] = FixedArray::make(
+      frames_per_chunk * ch,
+      0.0,
+    )
+    let pi = 3.14159265358979323846
+    for i = 0; i < frames_per_chunk; i = i + 1 {
+      let v = 0.5 *
+        @math.sin(2.0 * pi * 440.0 * i.to_double() / in_hz.to_double())
+      for c = 0; c < ch; c = c + 1 {
+        chunk[i * ch + c] = v
+      }
+    }
+    let mut total_out = 0
+    for _k = 0; _k < nchunks; _k = _k + 1 {
+      let out = @lc3.resample_pcm_f64(chunk, ch, in_hz, out_hz)
+      total_out += out.length()
+    }
+    total_out
   } catch {
     _ => -1
   }

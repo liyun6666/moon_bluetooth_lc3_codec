@@ -77,6 +77,19 @@ export class Lc3Codec {
         ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
         : source;
       mod = await WebAssembly.compile(buf);
+    } else if (
+      (typeof source === "string" || source instanceof URL) &&
+      typeof process !== "undefined" &&
+      process.versions != null &&
+      process.versions.node != null &&
+      !/^(https?:|blob:|data:)/i.test(String(source))
+    ) {
+      const { readFile } = await import("node:fs/promises");
+      const target =
+        source instanceof URL || String(source).startsWith("file:")
+          ? new URL(source)
+          : source;
+      mod = await WebAssembly.compile(await readFile(target));
     } else {
       const resp = typeof source === "string" || source instanceof URL ? await fetch(source) : source;
       if (!resp.ok) throw new Error(`Failed to fetch Wasm module: HTTP ${resp.status}`);

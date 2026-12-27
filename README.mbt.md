@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `wasm`, `js`, and `native` targets.
 
-## Features (`0.3.1`)
+## Features (`0.3.2`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -71,8 +71,8 @@ moon run cmd/main -- encode input_44k1.wav out.lc3 -b 64000 -m 10
 moon run cmd/main -- decode out.lc3 out_24b.wav -b 24 -r 44100
 moon run cmd/main -- info   out.lc3
 moon run cmd/bench --release                         # 6-profile multi-target benchmark
-moon build cmd/wasm_demo --target wasm-gc --release  # 317 KB Wasm-GC, 0 host imports
-moon check --deny-warn
+moon build cmd/wasm_demo --target wasm-gc --release  # 322 KB Wasm-GC, 0 host imports
+moon check --deny-warn --target all
 moon info
 moon test --target wasm-gc --deny-warn
 moon test --target wasm --deny-warn
@@ -80,19 +80,19 @@ moon test --target js --deny-warn
 moon test --target native --deny-warn
 ```
 
-### Bidirectional Interoperability Against `google/liblc3` (111 Tests Across 4 Targets)
+### Bidirectional Interoperability Against `google/liblc3` (120 Tests Across 4 Targets)
 
 - **Decoder differential suites (`differential_test.mbt`, `differential_lc3plus_test.mbt`)**: 20 streams (`11` standard `7.5/10 ms` + `9` LC3plus non-HR `2.5/5 ms`) encoded by `elc3` and decoded by `dlc3` / `lc3_decode` PLC oracle (8-48 kHz, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 20 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
 - **Encoder interoperability suites (`interop_test.mbt`, `interop_lc3plus_test.mbt`)**: 29 scenarios (`13` standard `7.5/10 ms` + `16` LC3plus non-HR `2.5/5 ms`) cross-validated against `elc3`/`dlc3` (0 decode errors, 22/29 byte-for-byte identical; 4 `2.5/5 ms` `f0` diffs avoid an upstream `liblc3` `rm / sqrt(e0 * 0.0) = +inf` quirk).
-- **Production streaming, resampling, containers & fuzzing (`production_test.mbt`, `container_test.mbt`, `edge_cases_test.mbt`)**: `44.1 kHz <-> 48 kHz` sinc resampler (`> 75 dB` SNR, `> 60 dB` anti-alias), 128-sample `StreamEncoder`/`StreamDecoder` bit-exactness & live ABR, `probe_frame` pitch/bandwidth telemetry, 16/24/32f/64f WAV parsing + 24-bit `elc3`/`dlc3 -b 24` parity, `offset`/`stride`/overflow/EOF guards, and 640-frame strided sentinel fuzzing (**111/111** tests on `wasm-gc`, `wasm`, `js`, and `native`).
+- **Production streaming, resampling, containers & fuzzing (`production_test.mbt`, `container_test.mbt`, `edge_cases_test.mbt`)**: `44.1 kHz <-> 48 kHz` sinc resampler (`> 75 dB` SNR, `> 60 dB` anti-alias), 128-sample `StreamEncoder`/`StreamDecoder` bit-exactness & live ABR, `probe_frame` pitch/bandwidth telemetry, 16/24/32f/64f WAV parsing + 24-bit `elc3`/`dlc3 -b 24` parity, `offset`/`stride`/overflow/EOF guards, `mbt check` API doctests, and 640-frame strided sentinel fuzzing (**120/120** tests on `wasm-gc`, `wasm`, `js`, and `native`, `91.7%–99.3%` core DSP coverage).
 
-### Performance Summary (Measured at `0.2.2` Baseline, Node v22.20.0, i7-13650HX)
+### Performance Summary (`0.3.2`, Node v22.20.0, i7-13650HX)
 
-See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimization details, and same-session C `google/liblc3` comparison (5-run median for `wasm-gc`/`js`, 7-run median for C `-O2`):
+See [BENCHMARK.md](BENCHMARK.md) for full methodology, `> 100x` caching speedups, zero-allocation DSP optimizations, and same-session C `google/liblc3` comparison:
 
-- **C `liblc3` (`gcc -O2`, scalar)**: encode `75.2x-410.8x RT` (`RTF 0.0024-0.0133`), decode `190.1x-1587.8x RT` (`RTF 0.0006-0.0053`).
-- **`wasm-gc` (289,923 bytes, 0 host imports)**: encode `26.6x-75.4x RT` (`RTF 0.0133-0.0375`, 2.8x-7.2x vs C `-O2`), decode `76.5x-262.3x RT` (`RTF 0.0038-0.0131`, 2.4x-6.1x vs C `-O2`).
-- **`js` (481,876 bytes)**: encode `7.9x-30.9x RT` (`RTF 0.0324-0.1265`, 2.3x-4.1x slower than `wasm-gc` after `ltpf_dot` `Double` optimization — 4.18x faster than `0.2.0`), decode `29.5x-147.4x RT`.
+- **`wasm-gc` (`321,722` bytes, `0` host imports, 2000f steady-state)**: encode **`170.4x–686.8x RT`** (`RTF 0.0015–0.0059`), decode **`479.2x–1832.2x RT`** (`RTF 0.0005–0.0021`), within **`1.67x–3.25x`** of scalar `gcc -O2` C `liblc3` across 16–48 kHz profiles.
+- **`js` (`679,164` bytes, 2000f steady-state)**: encode **`28.7x–175.8x RT`**, decode **`75.4x–601.2x RT`** (`24.5x` cumulative JS encode speedup over `0.2.0` on `sr16k_10m_32k_mono`).
+- **Multi-frame & streaming bottlenecks (`0.3.2`)**: `Lc3Codec.inspectLc3` on 1,001 channel-frames accelerated **`282.2x`** (`372.49 ms -> 1.32 ms`); 128-sample WebAudio chunked `44.1 -> 48 kHz` sinc resampling accelerated **`173.7x`** (`1077.37 ms -> 6.20 ms` on `wasm-gc`).
 
 ## Browser Wasm-GC Audio & Bitstream Workbench
 
@@ -103,7 +103,7 @@ See [BENCHMARK.md](BENCHMARK.md) for full methodology, V8 `--cpu-prof` JS optimi
 ## Scope Boundaries & Release Notes
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
-- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.1`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository and have been marked deprecated.
+- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.2`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository and have been marked deprecated.
 
 ## References & Attribution
 

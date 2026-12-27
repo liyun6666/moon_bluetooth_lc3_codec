@@ -33,6 +33,21 @@ struct StreamEncoder {
 /// Create a new streaming multi-channel LC3 encoder (`1..8` channels).
 ///
 /// `sr_pcm` optionally enables built-in input downsampling (`sr_pcm >= sr`).
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let senc = @moon_bluetooth_lc3_codec.StreamEncoder::new(
+///     Dt10m,
+///     Sr16k,
+///     1,
+///     32000,
+///   )
+///   let ready = senc.push_s16(FixedArray::make(128, 0))
+///   assert_eq(ready.length(), 0)
+///   assert_eq(senc.flush().length(), 2)
+/// }
+/// ```
 pub fn StreamEncoder::new(
   dt : FrameDuration,
   sr : SampleRate,

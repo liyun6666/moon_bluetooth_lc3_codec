@@ -2,6 +2,22 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.3.2` - 2026-12-27
+
+### Performance
+- **Eliminated `O(N^2)` Container Re-Parsing & Repeated Sinc Kernel Rebuilds (`> 100x` Speedups)**:
+  - `cmd/wasm_demo/main.mbt` & `docs/index.html`: Cached parsed `Lc3File` across consecutive `lc3_demo_probe_frame` / `lc3_demo_decode_with_plc` calls and added packed `s16x2` / `u32` bulk Wasm bridge transfers, accelerating `Lc3Codec.inspectLc3` on 500 stereo 48 kHz blocks (`1,001` channel-frames) from `372.49 ms` to **`1.32 ms`** (**`282.2x` speedup**).
+  - `resample.mbt`: Added an 8-entry LRU `SincKernel` cache and 4x mono / 2x stereo unrolled interior FIR loops to `resample_pcm_f64`, accelerating 690 x 128-sample WebAudio `AudioWorklet` callbacks (`2.0 s` mono `44.1 -> 48 kHz`) on `wasm-gc` from `1077.37 ms` (uncached table rebuilds) to **`6.20 ms`** (**`173.7x` speedup**, `322.6x` real-time) and 200 x 10 ms stereo blocks from `268.29 ms` to **`6.78 ms`** (**`39.6x` speedup**).
+- **Zero Per-Frame Heap Allocations & Core LC3 DSP Hot-Loop Optimizations (`100%` Bit-Exact)**:
+  - Pre-allocated `MdctScratch`, `SnsEncScratch` / `SnsDecScratch`, `TnsEncScratch` / `tns_rc`, `SpecAnalysis.e_q16`, `LtpfAnalysis` / `LtpfSynthesis` buffers, `Encoder.eb_buf`, and reusable `BitWriter::reset(nbytes)` so steady-state `Encoder` and `Decoder` perform zero per-frame scratch allocations.
+  - Precomputed 320-element `sns_tilt_table` + `sns_floor_min` (eliminating 65 `@math.pow` calls/frame), transposed `dct16_mt` with unrolled row dot products, replaced 24-step arithmetic coder normalization loops with `32 - ac_range.clz()`, added scalar register promotion + `ord <= 4` fast branch in `tns_synthesize_scratch`, and unrolled `ltpf_dot_d` 4x on pre-converted `Double` buffers.
+  - Steady-state 2,000-frame `wasm-gc` encode reached **`170.4x–686.8x RT`** (`sr16k_10m_32k_mono`: `71.03 -> 35.34 ms`, **`2.01x` faster**; `sr48k_10m_160k_stereo`: `174.51 -> 117.38 ms`, **`1.49x` faster**) and decode reached **`479.2x–1832.2x RT`** (`1.35x–1.52x` faster), within **`1.67x–3.25x`** of scalar `gcc -O2` C `liblc3` on 16–48 kHz profiles with identical checksums across all 6 profiles.
+
+### Added & Improved
+- **Executable API Doctests (`mbt check`) & Coverage Verification**: Added `mbt check` docstring examples across `types.mbt`, `encoder.mbt`, `decoder.mbt`, `stream.mbt`, `inspect.mbt`, `resample.mbt`, and `lc3bin.mbt`, bringing the test suite to **120/120** across `wasm-gc`, `wasm`, `js`, and `native` (`88.2%` root library coverage; `91.7%–99.3%` across core DSP modules `spec`, `sns`, `ltpf`, `tns`, `bits`, `attdet`, `decoder`, `encoder`).
+- **Node.js Local Path Support (`docs/lc3.mjs`)**: `Lc3Codec.load("./docs/wasm_demo.wasm")` now transparently loads local filesystem paths and `file:` URLs via `node:fs/promises` in Node.js while keeping `fetch()` in browsers.
+- **3-OS Hardened CI (`.github/workflows/ci.yml`)**: Added `permissions: contents: read`, `persist-credentials: false`, `moon check --deny-warn --target all`, and a `cross-os` matrix (`macos-latest`, `windows-latest`) alongside the 4-target `ubuntu-latest` pipeline.
+
 ## `0.3.1` - 2026-12-26
 
 ### Fixed

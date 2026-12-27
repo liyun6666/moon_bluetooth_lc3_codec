@@ -30,7 +30,12 @@ priv struct LtpfSynthesis {
   mut active : Bool
   mut pitch : Int32
   c : FixedArray[Double]
+  c_cur : FixedArray[Double]
   x : FixedArray[Double]
+  x0_0 : FixedArray[Double]
+  x0_1 : FixedArray[Double]
+  x0_prev : FixedArray[Double]
+  u : FixedArray[Double]
 }
 
 ///|
@@ -39,7 +44,12 @@ fn LtpfSynthesis::new() -> LtpfSynthesis {
     active: false,
     pitch: 0,
     c: FixedArray::make(24, 0.0),
+    c_cur: FixedArray::make(24, 0.0),
     x: FixedArray::make(12, 0.0),
+    x0_0: FixedArray::make(12, 0.0),
+    x0_1: FixedArray::make(12, 0.0),
+    x0_prev: FixedArray::make(12, 0.0),
+    u: FixedArray::make(12, 0.0),
   }
 }
 
@@ -141,7 +151,13 @@ priv struct LtpfAnalysis {
   mut hp50_s1 : Int64
   mut hp50_s2 : Int64
   x_12k8 : FixedArray[Int32]
+  x_12k8_d : FixedArray[Double]
   x_6k4 : FixedArray[Int32]
+  x_6k4_d : FixedArray[Double]
+  r_98 : FixedArray[Double]
+  r_17 : FixedArray[Double]
+  u_128 : FixedArray[Int32]
+  v_128 : FixedArray[Int32]
   mut tc : Int32
 }
 
@@ -155,7 +171,13 @@ fn LtpfAnalysis::new() -> LtpfAnalysis {
     hp50_s1: 0L,
     hp50_s2: 0L,
     x_12k8: FixedArray::make(384, 0),
+    x_12k8_d: FixedArray::make(384, 0.0),
     x_6k4: FixedArray::make(178, 0),
+    x_6k4_d: FixedArray::make(178, 0.0),
+    r_98: FixedArray::make(98, 0.0),
+    r_17: FixedArray::make(17, 0.0),
+    u_128: FixedArray::make(128, 0),
+    v_128: FixedArray::make(128, 0),
     tc: 0,
   }
 }
@@ -244,22 +266,31 @@ fn ltpf_resample_6k4(
 /// For Q15/Q14 `int16` LTPF buffers and `n <= 128`, `|sum| <= 2^41 << 2^53`,
 /// so every multiply-add and `(v + 32) / 64` floor shift is bit-exact while
 /// avoiding per-sample `BigInt` boxing on the JS backend.
-fn ltpf_dot(
-  x : FixedArray[Int32],
+fn ltpf_dot_d(
+  x : FixedArray[Double],
   a_off : Int32,
   b_off : Int32,
   n : Int32,
 ) -> Double {
   let mut v = 0.0
-  for i = 0; i < n; i = i + 1 {
-    v += x[a_off + i].to_double() * x[b_off + i].to_double()
+  let mut i = 0
+  while i + 4 <= n {
+    v += x[a_off + i] * x[b_off + i]
+    v += x[a_off + i + 1] * x[b_off + i + 1]
+    v += x[a_off + i + 2] * x[b_off + i + 2]
+    v += x[a_off + i + 3] * x[b_off + i + 3]
+    i += 4
+  }
+  while i < n {
+    v += x[a_off + i] * x[b_off + i]
+    i += 1
   }
   ((v + 32.0) / 64.0).floor()
 }
 
 ///|
-fn ltpf_correlate(
-  x : FixedArray[Int32],
+fn ltpf_correlate_d(
+  x : FixedArray[Double],
   a_off : Int32,
   b_off_init : Int32,
   n : Int32,
@@ -268,7 +299,7 @@ fn ltpf_correlate(
 ) -> Unit {
   let mut b = b_off_init
   for i = 0; i < nc; i = i + 1 {
-    y[i] = ltpf_dot(x, a_off, b, n)
+    y[i] = ltpf_dot_d(x, a_off, b, n)
     b -= 1
   }
 }
@@ -356,18 +387,17 @@ fn ltpf_interpolate_corr(
 }
 
 ///|
-fn ltpf_norm_corr(
-  x : FixedArray[Int32],
-  a_off : Int32,
+fn ltpf_norm_corr_d(
+  x : FixedArray[Double],
+  e_a : Double,
   b_off : Int32,
   n : Int32,
   rm : Double,
 ) -> Double {
-  if rm <= 0.0 {
+  if rm <= 0.0 || e_a <= 0.0 {
     return 0.0
   }
-  let e_a = ltpf_dot(x, a_off, a_off, n)
-  let e_b = ltpf_dot(x, b_off, b_off, n)
+  let e_b = ltpf_dot_d(x, b_off, b_off, n)
   let prod = e_a * e_b
   if prod <= 0.0 {
     0.0
@@ -384,16 +414,21 @@ fn ltpf_detect_pitch(
 ) -> (Bool, Int32) {
   let r0 = 17
   let nr = 98
-  let r : FixedArray[Double] = FixedArray::make(nr, 0.0)
+  let r = state.r_98
   let k0 = if state.tc > 4 { state.tc - 4 } else { 0 }
   let k1 = if state.tc + 4 < nr - 1 { state.tc + 4 } else { nr - 1 }
   let nk = k1 - k0 + 1
-  ltpf_correlate(state.x_6k4, x_off, x_off - r0, n, r, nr)
+  ltpf_correlate_d(state.x_6k4_d, x_off, x_off - r0, n, r, nr)
   let (t1, rm1) = ltpf_argmax_weighted(r, nr, -0.5 / (nr - 1).to_double())
   let (t2_rel, rm2) = ltpf_argmax(r, k0, nk)
   let t2 = k0 + t2_rel
-  let nc1 = ltpf_norm_corr(state.x_6k4, x_off, x_off - (r0 + t1), n, rm1)
-  let nc2 = ltpf_norm_corr(state.x_6k4, x_off, x_off - (r0 + t2), n, rm2)
+  let e_a = if rm1 > 0.0 || rm2 > 0.0 {
+    ltpf_dot_d(state.x_6k4_d, x_off, x_off, n)
+  } else {
+    0.0
+  }
+  let nc1 = ltpf_norm_corr_d(state.x_6k4_d, e_a, x_off - (r0 + t1), n, rm1)
+  let nc2 = ltpf_norm_corr_d(state.x_6k4_d, e_a, x_off - (r0 + t2), n, rm2)
   let pick_t1 = nc2 <= 0.85 * nc1
   state.tc = if pick_t1 { t1 } else { t2 }
   let nc_sel = if pick_t1 { nc1 } else { nc2 }
@@ -402,16 +437,16 @@ fn ltpf_detect_pitch(
 
 ///|
 fn ltpf_refine_pitch(
-  x : FixedArray[Int32],
+  x : FixedArray[Double],
   x_off : Int32,
   n : Int32,
   tc : Int32,
+  r : FixedArray[Double],
 ) -> (Int32, Int32) {
   let r0 = if 2 * tc - 4 > 32 { 2 * tc - 4 } else { 32 }
   let r1 = if 2 * tc + 4 < 228 { 2 * tc + 4 } else { 228 }
   let nr = r1 - r0 + 1
-  let r : FixedArray[Double] = FixedArray::make(17, 0.0)
-  ltpf_correlate(x, x_off, x_off - (r0 - 4), n, r, nr + 8)
+  ltpf_correlate_d(x, x_off, x_off - (r0 - 4), n, r, nr + 8)
   let (e_rel, _rm) = ltpf_argmax(r, 4, nr)
   let mut e = r0 + e_rel
   let re_off = e - (r0 - 4)
@@ -461,17 +496,25 @@ fn ltpf_analyze(
   let mut n_12k8 = (1 + dt.index()) * 32
   for i = 0; i < z_12k8 - n_12k8; i = i + 1 {
     state.x_12k8[i] = state.x_12k8[i + n_12k8]
+    state.x_12k8_d[i] = state.x_12k8_d[i + n_12k8]
   }
   let mut p_12k8 = z_12k8 - n_12k8
   ltpf_resample_12k8(sr, state, x, x_off, state.x_12k8, p_12k8, n_12k8)
+  for i = p_12k8; i < z_12k8; i = i + 1 {
+    state.x_12k8_d[i] = state.x_12k8[i].to_double()
+  }
   p_12k8 -= if dt == Dt7m5 { 44 } else { 24 }
   let z_6k4 = 178
   let mut n_6k4 = n_12k8 >> 1
   for i = 0; i < z_6k4 - n_6k4; i = i + 1 {
     state.x_6k4[i] = state.x_6k4[i + n_6k4]
+    state.x_6k4_d[i] = state.x_6k4_d[i + n_6k4]
   }
   let mut p_6k4 = z_6k4 - n_6k4
   ltpf_resample_6k4(state.x_12k8, p_12k8, state.x_6k4, p_6k4, n_6k4)
+  for i = p_6k4; i < z_6k4; i = i + 1 {
+    state.x_6k4_d[i] = state.x_6k4[i].to_double()
+  }
   if dt == Dt2m5 {
     p_12k8 -= n_12k8
     p_6k4 -= n_6k4
@@ -483,11 +526,17 @@ fn ltpf_analyze(
   let mut pitch = 0
   let mut nc = 0.0
   if pitch_present {
-    let (pi, pv) = ltpf_refine_pitch(state.x_12k8, p_12k8, n_12k8, tc)
+    let (pi, pv) = ltpf_refine_pitch(
+      state.x_12k8_d,
+      p_12k8,
+      n_12k8,
+      tc,
+      state.r_17,
+    )
     pitch_index = pi
     pitch = pv
-    let u : FixedArray[Int32] = FixedArray::make(128, 0)
-    let v : FixedArray[Int32] = FixedArray::make(128, 0)
+    let u = state.u_128
+    let v = state.v_128
     ltpf_interpolate(state.x_12k8, p_12k8, n_12k8, 0, u)
     ltpf_interpolate(state.x_12k8, p_12k8 - (pitch >> 2), n_12k8, pitch & 3, v)
     let mut uv = 0L
@@ -542,11 +591,14 @@ fn ltpf_filter_run(
   c : FixedArray[Double],
   w : Int32,
   fade : Int32,
+  u : FixedArray[Double],
 ) -> Unit {
   let mut g = if fade <= 0 { 1.0 } else { 0.0 }
   let g_incr = ((if fade > 0 { 1 } else { 0 }) - (if fade < 0 { 1 } else { 0 })).to_double() /
     n.to_double()
-  let u : FixedArray[Double] = FixedArray::make(12, 0.0)
+  for k = 0; k < 12; k = k + 1 {
+    u[k] = 0.0
+  }
   let lag = lag_in + (w >> 1)
   let mut y_idx = if x_pos - xh_off < lag {
     x_pos + (nh - lag)
@@ -630,7 +682,7 @@ fn ltpf_synthesize(
     None => false
   }
   let w = ltpf_widths[sr_idx]
-  let c : FixedArray[Double] = FixedArray::make(24, 0.0)
+  let c = ltpf.c_cur
   let cden_off = ltpf_coeff_offsets[sr_idx * 4 + (pitch & 3)]
   let cnum_idx = if g_idx < 3 { g_idx } else { 3 }
   let cnum_off = ltpf_coeff_offsets[sr_idx * 4 + cnum_idx]
@@ -640,8 +692,8 @@ fn ltpf_synthesize(
     c[w + i] = 0.85 * g_val * ltpf_cnum_data[cnum_off + (w - 1) - i]
   }
   let nt = ns / (1 + d_idx)
-  let x0_0 : FixedArray[Double] = FixedArray::make(12, 0.0)
-  let x0_1 : FixedArray[Double] = FixedArray::make(12, 0.0)
+  let x0_0 = ltpf.x0_0
+  let x0_1 = ltpf.x0_1
   for i = 0; i < w - 1; i = i + 1 {
     x0_0[i] = ltpf.x[i]
     ltpf.x[i] = buf[x_off + ns - (w - 1) + i]
@@ -652,7 +704,19 @@ fn ltpf_synthesize(
     }
   }
   if !ltpf.active && active {
-    ltpf_filter_run(buf, xh_off, nh, pitch / 4, x0_0, x_off, nt, c, w, 1)
+    ltpf_filter_run(
+      buf,
+      xh_off,
+      nh,
+      pitch / 4,
+      x0_0,
+      x_off,
+      nt,
+      c,
+      w,
+      1,
+      ltpf.u,
+    )
   } else if ltpf.active && !active {
     ltpf_filter_run(
       buf,
@@ -665,9 +729,22 @@ fn ltpf_synthesize(
       ltpf.c,
       w,
       -1,
+      ltpf.u,
     )
   } else if ltpf.active && active && ltpf.pitch == pitch {
-    ltpf_filter_run(buf, xh_off, nh, pitch / 4, x0_0, x_off, nt, c, w, 0)
+    ltpf_filter_run(
+      buf,
+      xh_off,
+      nh,
+      pitch / 4,
+      x0_0,
+      x_off,
+      nt,
+      c,
+      w,
+      0,
+      ltpf.u,
+    )
   } else if ltpf.active && active {
     ltpf_filter_run(
       buf,
@@ -680,13 +757,26 @@ fn ltpf_synthesize(
       ltpf.c,
       w,
       -1,
+      ltpf.u,
     )
-    let x0_prev : FixedArray[Double] = FixedArray::make(12, 0.0)
+    let x0_prev = ltpf.x0_prev
     let base_prev = (if x_off <= xh_off { x_off + nh } else { x_off }) - (w - 1)
     for i = 0; i < w - 1; i = i + 1 {
       x0_prev[i] = buf[base_prev + i]
     }
-    ltpf_filter_run(buf, xh_off, nh, pitch / 4, x0_prev, x_off, nt, c, w, 1)
+    ltpf_filter_run(
+      buf,
+      xh_off,
+      nh,
+      pitch / 4,
+      x0_prev,
+      x_off,
+      nt,
+      c,
+      w,
+      1,
+      ltpf.u,
+    )
   }
   if active && ns > nt {
     ltpf_filter_run(
@@ -700,6 +790,7 @@ fn ltpf_synthesize(
       c,
       w,
       0,
+      ltpf.u,
     )
   }
   ltpf.active = active

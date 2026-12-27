@@ -64,6 +64,16 @@ fn ltpf_pitch_hz_from_index(p_idx : Int32) -> Double {
 ///|
 /// Dissect and validate the side-information header of a single-channel LC3 frame
 /// without decoding spectral lines or running IMDCT synthesis.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let enc = @moon_bluetooth_lc3_codec.Encoder::new(Dt10m, Sr16k)
+///   let frame = enc.encode_s16(FixedArray::make(enc.frame_samples(), 0), 40)
+///   let info = @moon_bluetooth_lc3_codec.probe_frame(frame, Dt10m, Sr16k)
+///   assert_eq(info.frame_bytes, 40)
+/// }
+/// ```
 pub fn probe_frame(
   frame : Bytes,
   dt : FrameDuration,

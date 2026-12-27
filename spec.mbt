@@ -30,11 +30,12 @@ priv struct SpecSide {
 priv struct SpecAnalysis {
   mut nbits_off : Double
   mut nbits_spare : Int32
+  e_q16 : FixedArray[Int32]
 }
 
 ///|
 fn SpecAnalysis::new() -> SpecAnalysis {
-  { nbits_off: 0.0, nbits_spare: 0, }
+  { nbits_off: 0.0, nbits_spare: 0, e_q16: FixedArray::make(100, 0), }
 }
 
 ///|
@@ -53,9 +54,9 @@ fn spec_estimate_gain(
   nbits_budget : Int32,
   nbits_off : Double,
   g_off : Int32,
+  e_q16 : FixedArray[Int32],
 ) -> (Int32, Int32, Bool) {
   let n4 = encoded_bins(dt, sr) / 4
-  let e_q16 : FixedArray[Int32] = FixedArray::make(n4, 0)
   let mut x2_max = 0.0
   for i = 0; i < n4; i = i + 1 {
     let base = x_off + 4 * i
@@ -508,7 +509,14 @@ fn spec_analyze(
   let nbits_off = 0.8 * state.nbits_off + 0.2 * clamped_off
   let g_off = resolve_gain_offset(sr, nbytes)
   let (g_int, g_min, reset_off) = spec_estimate_gain(
-    dt, sr, x, x_off, nbits_budget, nbits_off, g_off,
+    dt,
+    sr,
+    x,
+    x_off,
+    nbits_budget,
+    nbits_off,
+    g_off,
+    state.e_q16,
   )
   let nq0 = spec_quantize(dt, sr, g_int, x, x_off)
   let (nbits0, nq1, _lsb0) = spec_compute_nbits(

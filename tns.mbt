@@ -47,28 +47,57 @@ let tns_lag_window : FixedArray[Double] = [
 ]
 
 ///|
+let tns_subdivisions_table : FixedArray[FixedArray[Int32]] = [
+  [3, 10, 20],
+  [3, 20, 40],
+  [3, 30, 60],
+  [3, 40, 80],
+  [3, 51, 100],
+  [6, 23, 40],
+  [6, 43, 80],
+  [6, 63, 120],
+  [6, 43, 80, 120, 160],
+  [6, 53, 100, 150, 200],
+  [9, 26, 43, 60],
+  [9, 46, 83, 120],
+  [9, 66, 123, 180],
+  [9, 46, 82, 120, 159, 200, 240],
+  [9, 56, 103, 150, 200, 250, 300],
+  [12, 34, 57, 80],
+  [12, 61, 110, 160],
+  [12, 88, 164, 240],
+  [12, 61, 110, 160, 213, 266, 320],
+  [12, 74, 137, 200, 266, 333, 400],
+]
+
+///|
 fn tns_subdivisions(dt : FrameDuration, bw : Bandwidth) -> FixedArray[Int32] {
-  match (dt, bw) {
-    (Dt2m5, Nb) => [3, 10, 20]
-    (Dt2m5, Wb) => [3, 20, 40]
-    (Dt2m5, Sswb) => [3, 30, 60]
-    (Dt2m5, Swb) => [3, 40, 80]
-    (Dt2m5, Fb) => [3, 51, 100]
-    (Dt5m, Nb) => [6, 23, 40]
-    (Dt5m, Wb) => [6, 43, 80]
-    (Dt5m, Sswb) => [6, 63, 120]
-    (Dt5m, Swb) => [6, 43, 80, 120, 160]
-    (Dt5m, Fb) => [6, 53, 100, 150, 200]
-    (Dt7m5, Nb) => [9, 26, 43, 60]
-    (Dt7m5, Wb) => [9, 46, 83, 120]
-    (Dt7m5, Sswb) => [9, 66, 123, 180]
-    (Dt7m5, Swb) => [9, 46, 82, 120, 159, 200, 240]
-    (Dt7m5, Fb) => [9, 56, 103, 150, 200, 250, 300]
-    (Dt10m, Nb) => [12, 34, 57, 80]
-    (Dt10m, Wb) => [12, 61, 110, 160]
-    (Dt10m, Sswb) => [12, 88, 164, 240]
-    (Dt10m, Swb) => [12, 61, 110, 160, 213, 266, 320]
-    (Dt10m, Fb) => [12, 74, 137, 200, 266, 333, 400]
+  tns_subdivisions_table[dt.index() * 5 + bw.index()]
+}
+
+///|
+priv struct TnsEncScratch {
+  rc_f : FixedArray[Double]
+  c : FixedArray[Double]
+  r : FixedArray[Double]
+  a0 : FixedArray[Double]
+  a1 : FixedArray[Double]
+  rc_tmp : FixedArray[Double]
+  b0 : FixedArray[Double]
+  b1 : FixedArray[Double]
+}
+
+///|
+fn TnsEncScratch::new() -> TnsEncScratch {
+  {
+    rc_f: FixedArray::make(16, 0.0),
+    c: FixedArray::make(27, 0.0),
+    r: FixedArray::make(9, 0.0),
+    a0: FixedArray::make(9, 0.0),
+    a1: FixedArray::make(9, 0.0),
+    rc_tmp: FixedArray::make(8, 0.0),
+    b0: FixedArray::make(7, 0.0),
+    b1: FixedArray::make(7, 0.0),
   }
 }
 
@@ -156,13 +185,13 @@ fn tns_quantize_rc(
 }
 
 ///|
-fn tns_lpc_reflection(
+fn tns_lpc_reflection_scratch(
   a : FixedArray[Double],
   maxorder : Int32,
   rc : FixedArray[Double],
+  b0 : FixedArray[Double],
+  b1 : FixedArray[Double],
 ) -> Unit {
-  let b0 : FixedArray[Double] = FixedArray::make(7, 0.0)
-  let b1 : FixedArray[Double] = FixedArray::make(7, 0.0)
   rc[maxorder - 1] = a[maxorder]
   let mut e = 1.0 - rc[maxorder - 1] * rc[maxorder - 1]
   if e < 1.0e-30 {
@@ -198,7 +227,14 @@ fn tns_forward_filtering(
   let nfilters = tns_nfilters(dt, bw)
   let nf = encoded_bins(dt, bw.to_srate()) >> (nfilters - 1)
   let mut ie = 3 * (1 + dt.index())
-  let s : FixedArray[Double] = FixedArray::make(8, 0.0)
+  let mut st0 = 0.0
+  let mut st1 = 0.0
+  let mut st2 = 0.0
+  let mut st3 = 0.0
+  let mut st4 = 0.0
+  let mut st5 = 0.0
+  let mut st6 = 0.0
+  let mut st7 = 0.0
   for f = 0; f < nfilters; f = f + 1 {
     let i0 = ie
     ie = nf * (1 + f)
@@ -207,15 +243,61 @@ fn tns_forward_filtering(
       continue
     }
     let fbase = f * 8
+    let rc0 = rc[fbase]
+    let rc1 = if ord > 1 { rc[fbase + 1] } else { 0.0 }
+    let rc2 = if ord > 2 { rc[fbase + 2] } else { 0.0 }
+    let rc3 = if ord > 3 { rc[fbase + 3] } else { 0.0 }
+    let rc4 = if ord > 4 { rc[fbase + 4] } else { 0.0 }
+    let rc5 = if ord > 5 { rc[fbase + 5] } else { 0.0 }
+    let rc6 = if ord > 6 { rc[fbase + 6] } else { 0.0 }
+    let rc7 = if ord > 7 { rc[fbase + 7] } else { 0.0 }
     for i = i0; i < ie; i = i + 1 {
       let mut xi = x[x_off + i]
       let mut s1 = xi
-      for k = 0; k < ord; k = k + 1 {
-        let s0 = s[k]
-        s[k] = s1
-        let rck = rc[fbase + k]
-        s1 = rck * xi + s0
-        xi += rck * s0
+      let p0 = st0
+      st0 = s1
+      s1 = rc0 * xi + p0
+      xi += rc0 * p0
+      if ord > 1 {
+        let p1 = st1
+        st1 = s1
+        s1 = rc1 * xi + p1
+        xi += rc1 * p1
+        if ord > 2 {
+          let p2 = st2
+          st2 = s1
+          s1 = rc2 * xi + p2
+          xi += rc2 * p2
+          if ord > 3 {
+            let p3 = st3
+            st3 = s1
+            s1 = rc3 * xi + p3
+            xi += rc3 * p3
+            if ord > 4 {
+              let p4 = st4
+              st4 = s1
+              s1 = rc4 * xi + p4
+              xi += rc4 * p4
+              if ord > 5 {
+                let p5 = st5
+                st5 = s1
+                s1 = rc5 * xi + p5
+                xi += rc5 * p5
+                if ord > 6 {
+                  let p6 = st6
+                  st6 = s1
+                  s1 = rc6 * xi + p6
+                  xi += rc6 * p6
+                  if ord > 7 {
+                    let p7 = st7
+                    st7 = s1
+                    xi += rc7 * p7
+                  }
+                }
+              }
+            }
+          }
+        }
       }
       x[x_off + i] = xi
     }
@@ -223,13 +305,14 @@ fn tns_forward_filtering(
 }
 
 ///|
-fn tns_analyze(
+fn tns_analyze_scratch(
   dt : FrameDuration,
   bw : Bandwidth,
   nn_flag : Bool,
   nbytes : Int32,
   x : FixedArray[Double],
   x_off : Int32,
+  sc : TnsEncScratch,
 ) -> TnsData {
   let lpc_weighting = tns_resolve_lpc_weighting(dt, nbytes)
   let nfilters = tns_nfilters(dt, bw)
@@ -238,11 +321,15 @@ fn tns_analyze(
   let sub = tns_subdivisions(dt, bw)
   let rc_order : FixedArray[Int32] = FixedArray::make(2, 0)
   let rc_q : FixedArray[Int32] = FixedArray::make(16, 0)
-  let rc_f : FixedArray[Double] = FixedArray::make(16, 0.0)
+  let rc_f = sc.rc_f
+  let c = sc.c
+  let r = sc.r
+  let a0 = sc.a0
+  let a1 = sc.a1
+  let rc_tmp = sc.rc_tmp
   let mut sub_idx = 0
   let mut ie = sub[0]
   for f = 0; f < nfilters; f = f + 1 {
-    let c : FixedArray[Double] = FixedArray::make(27, 0.0)
     for s = 0; s < nsub; s = s + 1 {
       let is_ = ie
       sub_idx += 1
@@ -252,17 +339,20 @@ fn tns_analyze(
         c[k * 3 + s] = tns_dot(x, x_off + is_, x_off + is_ + k, len - k)
       }
     }
-    let r : FixedArray[Double] = FixedArray::make(9, 0.0)
     r[0] = nsub.to_double()
     let e0 = c[0]
     let e1 = c[1]
-    let e2 = c[2]
+    let e2 = if nsub == 3 { c[2] } else { 1.0 }
     let zero_e = if nsub == 2 {
       e0 == 0.0 || e1 == 0.0
     } else {
       e0 == 0.0 || e1 == 0.0 || e2 == 0.0
     }
-    if !zero_e {
+    if zero_e {
+      for k = 1; k <= maxorder; k = k + 1 {
+        r[k] = 0.0
+      }
+    } else {
       for k = 1; k <= maxorder; k = k + 1 {
         let sum = if nsub == 2 {
           c[k * 3] / e0 + c[k * 3 + 1] / e1
@@ -273,8 +363,6 @@ fn tns_analyze(
       }
     }
     // Levinson-Durbin recursion
-    let a0 : FixedArray[Double] = FixedArray::make(9, 0.0)
-    let a1 : FixedArray[Double] = FixedArray::make(9, 0.0)
     a0[0] = 1.0
     let mut err = r[0]
     let mut pred_gain = err
@@ -309,8 +397,7 @@ fn tns_analyze(
           a0[i] = a0[i] * g
         }
       }
-      let rc_tmp : FixedArray[Double] = FixedArray::make(8, 0.0)
-      tns_lpc_reflection(a0, maxorder, rc_tmp)
+      tns_lpc_reflection_scratch(a0, maxorder, rc_tmp, sc.b0, sc.b1)
       let ord = tns_quantize_rc(rc_tmp, maxorder, rc_q, f * 8)
       rc_order[f] = ord
       if ord > 0 {
@@ -401,42 +488,105 @@ fn tns_unquantize_rc(
 }
 
 ///|
-fn tns_synthesize(
+fn tns_synthesize_scratch(
   dt : FrameDuration,
   bw : Bandwidth,
   data : TnsData,
   x : FixedArray[Double],
   x_off : Int32,
+  rc : FixedArray[Double],
 ) -> Unit {
-  let rc : FixedArray[Double] = FixedArray::make(16, 0.0)
   for f = 0; f < data.nfilters; f = f + 1 {
-    if data.rc_order[f] > 0 {
-      tns_unquantize_rc(data.rc, f * 8, data.rc_order[f], rc, f * 8)
+    let ord = data.rc_order[f]
+    let fbase = f * 8
+    if ord > 0 {
+      tns_unquantize_rc(data.rc, fbase, ord, rc, fbase)
+    }
+    for k = ord; k < 8; k = k + 1 {
+      rc[fbase + k] = 0.0
     }
   }
   let nfilters = tns_nfilters(dt, bw)
   let nf = encoded_bins(dt, bw.to_srate()) >> (nfilters - 1)
   let mut ie = 3 * (1 + dt.index())
-  let s : FixedArray[Double] = FixedArray::make(8, 0.0)
+  let mut s0 = 0.0
+  let mut s1 = 0.0
+  let mut s2 = 0.0
+  let mut s3 = 0.0
+  let mut s4 = 0.0
+  let mut s5 = 0.0
+  let mut s6 = 0.0
+  let mut s7 = 0.0
   for f = 0; f < nfilters; f = f + 1 {
     let i0 = ie
     ie = nf * (1 + f)
-    if data.rc_order[f] == 0 {
+    let ord = data.rc_order[f]
+    if ord == 0 {
       continue
     }
     let fbase = f * 8
-    for i = i0; i < ie; i = i + 1 {
-      let mut xi = x[x_off + i] - s[7] * rc[fbase + 7]
-      for k = 6; k >= 0; k = k - 1 {
-        let rck = rc[fbase + k]
-        xi -= s[k] * rck
-        s[k + 1] = s[k] + rck * xi
+    if ord <= 4 {
+      let rc0 = rc[fbase]
+      let rc1 = rc[fbase + 1]
+      let rc2 = rc[fbase + 2]
+      let rc3 = rc[fbase + 3]
+      for i = i0; i < ie; i = i + 1 {
+        let mut xi = x[x_off + i] - s3 * rc3
+        xi -= s2 * rc2
+        s3 = s2 + rc2 * xi
+        xi -= s1 * rc1
+        s2 = s1 + rc1 * xi
+        xi -= s0 * rc0
+        s1 = s0 + rc0 * xi
+        s0 = xi
+        x[x_off + i] = xi
       }
-      s[0] = xi
-      x[x_off + i] = xi
-    }
-    for k = 7; k >= data.rc_order[f]; k = k - 1 {
-      s[k] = 0.0
+      if ord <= 3 {
+        s3 = 0.0
+      }
+      if ord <= 2 {
+        s2 = 0.0
+      }
+      if ord <= 1 {
+        s1 = 0.0
+      }
+    } else {
+      let rc0 = rc[fbase]
+      let rc1 = rc[fbase + 1]
+      let rc2 = rc[fbase + 2]
+      let rc3 = rc[fbase + 3]
+      let rc4 = rc[fbase + 4]
+      let rc5 = rc[fbase + 5]
+      let rc6 = rc[fbase + 6]
+      let rc7 = rc[fbase + 7]
+      for i = i0; i < ie; i = i + 1 {
+        let mut xi = x[x_off + i] - s7 * rc7
+        xi -= s6 * rc6
+        s7 = s6 + rc6 * xi
+        xi -= s5 * rc5
+        s6 = s5 + rc5 * xi
+        xi -= s4 * rc4
+        s5 = s4 + rc4 * xi
+        xi -= s3 * rc3
+        s4 = s3 + rc3 * xi
+        xi -= s2 * rc2
+        s3 = s2 + rc2 * xi
+        xi -= s1 * rc1
+        s2 = s1 + rc1 * xi
+        xi -= s0 * rc0
+        s1 = s0 + rc0 * xi
+        s0 = xi
+        x[x_off + i] = xi
+      }
+      if ord <= 7 {
+        s7 = 0.0
+      }
+      if ord <= 6 {
+        s6 = 0.0
+      }
+      if ord <= 5 {
+        s5 = 0.0
+      }
     }
   }
 }

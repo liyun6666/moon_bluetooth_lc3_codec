@@ -38,13 +38,22 @@ priv struct BitReader {
 }
 
 ///|
+let bit_mask_lut : FixedArray[UInt32] = [
+  0x00000000U, 0x00000001U, 0x00000003U, 0x00000007U, 0x0000000FU, 0x0000001FU, 0x0000003FU,
+  0x0000007FU, 0x000000FFU, 0x000001FFU, 0x000003FFU, 0x000007FFU, 0x00000FFFU, 0x00001FFFU,
+  0x00003FFFU, 0x00007FFFU, 0x0000FFFFU, 0x0001FFFFU, 0x0003FFFFU, 0x0007FFFFU, 0x000FFFFFU,
+  0x001FFFFFU, 0x003FFFFFU, 0x007FFFFFU, 0x00FFFFFFU, 0x01FFFFFFU, 0x03FFFFFFU, 0x07FFFFFFU,
+  0x0FFFFFFFU, 0x1FFFFFFFU, 0x3FFFFFFFU, 0x7FFFFFFFU, 0xFFFFFFFFU,
+]
+
+///|
 fn mask_bits(n : Int32) -> UInt32 {
   if n <= 0 {
     0U
   } else if n >= 32 {
     0xFFFFFFFFU
   } else {
-    (1U << n) - 1U
+    bit_mask_lut[n]
   }
 }
 
@@ -104,13 +113,7 @@ fn BitReader::new(data : Bytes, offset : Int32, len : Int32) -> BitReader {
 
 ///|
 fn BitReader::ac_range_bits(self : BitReader) -> Int32 {
-  let mut r = self.ac_range
-  let mut nbits = 0
-  while r != 0U {
-    r = r >> 1
-    nbits += 1
-  }
-  nbits
+  32 - self.ac_range.clz()
 }
 
 ///|

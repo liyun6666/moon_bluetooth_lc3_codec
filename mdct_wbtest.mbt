@@ -13,6 +13,38 @@
 // limitations under the License.
 
 ///|
+fn mdct_forward(
+  dt : FrameDuration,
+  sr : SampleRate,
+  sr_dst : SampleRate,
+  x : FixedArray[Double],
+  x_off : Int32,
+  d : FixedArray[Double],
+  d_off : Int32,
+  y : FixedArray[Double],
+  y_off : Int32,
+) -> Unit {
+  let sc = MdctScratch::new(frame_samples(dt, sr))
+  mdct_forward_scratch(dt, sr, sr_dst, x, x_off, d, d_off, y, y_off, sc)
+}
+
+///|
+fn mdct_inverse(
+  dt : FrameDuration,
+  sr : SampleRate,
+  sr_src : SampleRate,
+  x : FixedArray[Double],
+  x_off : Int32,
+  d : FixedArray[Double],
+  d_off : Int32,
+  y : FixedArray[Double],
+  y_off : Int32,
+) -> Unit {
+  let sc = MdctScratch::new(frame_samples(dt, sr))
+  mdct_inverse_scratch(dt, sr, sr_src, x, x_off, d, d_off, y, y_off, sc)
+}
+
+///|
 test "mixed-radix FFT matches naive O(N^2) DFT across all LC3 transform lengths" {
   let pi = 3.14159265358979323846
   let sizes : FixedArray[Int32] = [

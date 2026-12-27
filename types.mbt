@@ -361,6 +361,14 @@ pub fn encoded_bins(dt : FrameDuration, sr : SampleRate) -> Int32 {
 
 ///|
 /// Number of MDCT overlap-add delayed samples (`ND`).
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   assert_eq(@moon_bluetooth_lc3_codec.mdct_delay_samples(Dt10m, Sr16k), 100)
+///   assert_eq(@moon_bluetooth_lc3_codec.history_samples(Dt10m, Sr16k), 320)
+/// }
+/// ```
 pub fn mdct_delay_samples(dt : FrameDuration, sr : SampleRate) -> Int32 {
   let overlap = match dt {
     Dt7m5 => ns_4m_table[sr.index()]

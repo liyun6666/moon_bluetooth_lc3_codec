@@ -518,9 +518,28 @@ fn mdct_post_fft(
 }
 
 ///|
-/// Forward MDCT transform with analysis windowing, delay state update, and optional downsampling.
-/// `y[y_off..]` may safely alias `x[x_off..]`.
-fn mdct_forward(
+priv struct MdctScratch {
+  t : FixedArray[Double]
+  z_re : FixedArray[Double]
+  z_im : FixedArray[Double]
+  buf_re : FixedArray[Double]
+  buf_im : FixedArray[Double]
+}
+
+///|
+fn MdctScratch::new(ns : Int32) -> MdctScratch {
+  let n_half = ns >> 1
+  {
+    t: FixedArray::make(ns, 0.0),
+    z_re: FixedArray::make(n_half, 0.0),
+    z_im: FixedArray::make(n_half, 0.0),
+    buf_re: FixedArray::make(n_half, 0.0),
+    buf_im: FixedArray::make(n_half, 0.0),
+  }
+}
+
+///|
+fn mdct_forward_scratch(
   dt : FrameDuration,
   sr : SampleRate,
   sr_dst : SampleRate,
@@ -530,23 +549,19 @@ fn mdct_forward(
   d_off : Int32,
   y : FixedArray[Double],
   y_off : Int32,
+  sc : MdctScratch,
 ) -> Unit {
   let table_idx = dt.index() * 5 + sr.index()
   let ns = frame_samples(dt, sr)
   let ns_dst = frame_samples(dt, sr_dst)
   let n_half = ns >> 1
-  let t : FixedArray[Double] = FixedArray::make(ns, 0.0)
-  let z_re : FixedArray[Double] = FixedArray::make(n_half, 0.0)
-  let z_im : FixedArray[Double] = FixedArray::make(n_half, 0.0)
-  let buf_re : FixedArray[Double] = FixedArray::make(n_half, 0.0)
-  let buf_im : FixedArray[Double] = FixedArray::make(n_half, 0.0)
-  mdct_fwd_window(dt, sr, x, x_off, d, d_off, t)
-  mdct_pre_fft(table_idx, t, z_re, z_im)
-  let in_buf = lc3_fft(n_half, z_re, z_im, buf_re, buf_im)
+  mdct_fwd_window(dt, sr, x, x_off, d, d_off, sc.t)
+  mdct_pre_fft(table_idx, sc.t, sc.z_re, sc.z_im)
+  let in_buf = lc3_fft(n_half, sc.z_re, sc.z_im, sc.buf_re, sc.buf_im)
   if in_buf {
-    mdct_post_fft(table_idx, buf_re, buf_im, y, y_off)
+    mdct_post_fft(table_idx, sc.buf_re, sc.buf_im, y, y_off)
   } else {
-    mdct_post_fft(table_idx, z_re, z_im, y, y_off)
+    mdct_post_fft(table_idx, sc.z_re, sc.z_im, y, y_off)
   }
   if ns != ns_dst {
     let scale = (ns_dst.to_double() / ns.to_double()).sqrt()
@@ -557,7 +572,7 @@ fn mdct_forward(
 }
 
 ///|
-fn mdct_inverse(
+fn mdct_inverse_scratch(
   dt : FrameDuration,
   sr : SampleRate,
   sr_src : SampleRate,
@@ -567,28 +582,24 @@ fn mdct_inverse(
   d_off : Int32,
   y : FixedArray[Double],
   y_off : Int32,
+  sc : MdctScratch,
 ) -> Unit {
   let table_idx = dt.index() * 5 + sr.index()
   let ns = frame_samples(dt, sr)
   let ns_src = frame_samples(dt, sr_src)
   let n_half = ns >> 1
-  let z_re : FixedArray[Double] = FixedArray::make(n_half, 0.0)
-  let z_im : FixedArray[Double] = FixedArray::make(n_half, 0.0)
-  let buf_re : FixedArray[Double] = FixedArray::make(n_half, 0.0)
-  let buf_im : FixedArray[Double] = FixedArray::make(n_half, 0.0)
-  let t : FixedArray[Double] = FixedArray::make(ns, 0.0)
-  imdct_pre_fft(table_idx, x, x_off, z_re, z_im)
-  let in_buf = lc3_fft(n_half, z_re, z_im, buf_re, buf_im)
+  imdct_pre_fft(table_idx, x, x_off, sc.z_re, sc.z_im)
+  let in_buf = lc3_fft(n_half, sc.z_re, sc.z_im, sc.buf_re, sc.buf_im)
   if in_buf {
-    imdct_post_fft(table_idx, buf_re, buf_im, t)
+    imdct_post_fft(table_idx, sc.buf_re, sc.buf_im, sc.t)
   } else {
-    imdct_post_fft(table_idx, z_re, z_im, t)
+    imdct_post_fft(table_idx, sc.z_re, sc.z_im, sc.t)
   }
   if ns != ns_src {
     let scale = (ns.to_double() / ns_src.to_double()).sqrt()
     for i = 0; i < ns; i = i + 1 {
-      t[i] = t[i] * scale
+      sc.t[i] = sc.t[i] * scale
     }
   }
-  imdct_window(dt, sr, t, d, d_off, y, y_off)
+  imdct_window(dt, sr, sc.t, d, d_off, y, y_off)
 }

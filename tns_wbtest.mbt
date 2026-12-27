@@ -43,7 +43,8 @@ test "TNS synthesis inverts all-zero forward lattice filter accurately" {
     work[i] = xi
   }
   let data : TnsData = { nfilters: 1, lpc_weighting: 0, rc_order, rc: rc_q, }
-  tns_synthesize(Dt10m, Nb, data, work, 0)
+  let rc_buf : FixedArray[Double] = FixedArray::make(16, 0.0)
+  tns_synthesize_scratch(Dt10m, Nb, data, work, 0, rc_buf)
   for i = 0; i < 80; i = i + 1 {
     assert_true((work[i] - orig[i]).abs() < 1.0e-12)
   }
