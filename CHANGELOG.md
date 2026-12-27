@@ -2,6 +2,16 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.3.3` - 2026-12-27
+
+### Changed & Improved
+- **MoonBit 1.0 RC3 Trait & `.mbti` Idioms (`types.mbt`, `lc3bin.mbt`, `inspect.mbt`, `wav.mbt`, `moon.pkg`)**:
+  - Migrated `FrameDuration`, `SampleRate`, `Bandwidth`, `DecodeStatus`, `Lc3Error`, and `Lc3Header` from legacy `pub extend` boilerplate to modern `#derive(Debug, Eq)`, added `#derive(Debug, Eq)` to `FrameSideInfo`, `Lc3File`, `WavS16`, `WavS24`, and `WavF64`, implemented `pub impl Show for Lc3Error` for human-readable `\{err}` diagnostics, and removed the unused `"moonbitlang/core/debug"` import from `moon.pkg`.
+  - Completed `100%` `///` docstring coverage across all public constants, types, and methods (`LC3_FILE_MAGIC`, `LC3_MAX_FRAME_BYTES`, `Bandwidth::{from_index, index, to_srate}`).
+- **Out-of-the-Box CLI Example Fixtures (`examples/`), Package Hygiene (`.moonignore`) & Release CI**:
+  - Added ready-to-run audio fixtures (`examples/tone_44k1_24bit.wav` and `examples/speech_16k_32kbps.lc3`) so every CLI command in `README.md` runs immediately after `git clone`, plus `-V` / `--version` CLI flag support.
+  - Added `.moonignore` excluding `docs/`, `.github/`, and binary `examples/*.{wav,lc3}` from `mooncakes.io` source archives, added `?v=0.3.3` cache busting to `docs/index.html`, and added `moon test --target all --release --deny-warn` + `examples/` CLI verification to `.github/workflows/ci.yml` (**121/121** tests passing across all 4 targets in debug and `--release`).
+
 ## `0.3.2` - 2026-12-27
 
 ### Performance

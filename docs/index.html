@@ -1385,7 +1385,7 @@
 
     async function init() {
       try {
-        const resp = await fetch("./wasm_demo.wasm");
+        const resp = await fetch("./wasm_demo.wasm?v=0.3.3");
         if (!resp.ok) throw new Error("HTTP " + resp.status);
         const bytes = await resp.arrayBuffer();
         const mod = await WebAssembly.compile(bytes);

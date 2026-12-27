@@ -19,10 +19,12 @@
 /// Standard `.lc3` binary bitstream container (Bluetooth SIG / liblc3 `0xCC1C` format).
 
 ///|
+/// 16-bit little-endian magic identifier (`0xCC1C`) at offset `0` of standard `.lc3` files.
 pub const LC3_FILE_MAGIC : Int32 = 0xCC1C
 
 ///|
 /// Parsed metadata header from a standard `.lc3` binary file.
+#derive(Debug, Eq)
 pub struct Lc3Header {
   frame_duration : FrameDuration
   sample_rate : SampleRate
@@ -33,35 +35,8 @@ pub struct Lc3Header {
 }
 
 ///|
-pub impl Eq for Lc3Header with fn equal(self, other) {
-  self.frame_duration == other.frame_duration &&
-  self.sample_rate == other.sample_rate &&
-  self.bitrate == other.bitrate &&
-  self.channels == other.channels &&
-  self.total_samples == other.total_samples &&
-  self.hrmode == other.hrmode
-}
-
-///|
-pub impl @debug.Debug for Lc3Header with fn to_repr(self) {
-  @debug.Repr::record({
-    "frame_duration": @debug.Repr(self.frame_duration),
-    "sample_rate": @debug.Repr(self.sample_rate),
-    "bitrate": @debug.Repr(self.bitrate),
-    "channels": @debug.Repr(self.channels),
-    "total_samples": @debug.Repr(self.total_samples),
-    "hrmode": @debug.Repr(self.hrmode),
-  })
-}
-
-///|
-pub extend Lc3Header with Eq::{equal, not_equal}
-
-///|
-pub extend Lc3Header with @debug.Debug::{to_repr}
-
-///|
 /// Parsed `.lc3` container holding header metadata and concatenated per-frame channel blocks.
+#derive(Debug, Eq)
 pub struct Lc3File {
   header : Lc3Header
   frames : Array[Bytes]

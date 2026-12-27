@@ -19,6 +19,7 @@
 
 ///|
 /// Parsed side-information metadata extracted from a single-channel LC3 frame.
+#derive(Debug, Eq)
 pub struct FrameSideInfo {
   frame_bytes : Int32
   bandwidth : Bandwidth

@@ -59,6 +59,7 @@ pub fn sat16(Int32) -> Int32
 pub fn sat24(Int32) -> Int32
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror Lc3Error {
   InvalidFrameDuration(Int32)
   InvalidSampleRate(Int32)
@@ -67,13 +68,10 @@ pub(all) suberror Lc3Error {
   InvalidFrameBytes(Int32)
   InvalidContainer(String)
 }
-pub fn Lc3Error::equal(Self, Self) -> Bool
-pub fn Lc3Error::not_equal(Self, Self) -> Bool
-pub fn Lc3Error::to_repr(Self) -> @debug.Repr
-pub impl Eq for Lc3Error
-pub impl @debug.Debug for Lc3Error
+pub impl Show for Lc3Error
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum Bandwidth {
   Nb
   Wb
@@ -81,24 +79,15 @@ pub(all) enum Bandwidth {
   Swb
   Fb
 }
-pub fn Bandwidth::equal(Self, Self) -> Bool
 pub fn Bandwidth::from_index(Int32) -> Self
 pub fn Bandwidth::index(Self) -> Int32
-pub fn Bandwidth::not_equal(Self, Self) -> Bool
-pub fn Bandwidth::to_repr(Self) -> @debug.Repr
 pub fn Bandwidth::to_srate(Self) -> SampleRate
-pub impl Eq for Bandwidth
-pub impl @debug.Debug for Bandwidth
 
+#derive(Eq, @debug.Debug)
 pub(all) enum DecodeStatus {
   Ok
   PlcConcealed
 }
-pub fn DecodeStatus::equal(Self, Self) -> Bool
-pub fn DecodeStatus::not_equal(Self, Self) -> Bool
-pub fn DecodeStatus::to_repr(Self) -> @debug.Repr
-pub impl Eq for DecodeStatus
-pub impl @debug.Debug for DecodeStatus
 
 type Decoder
 pub fn Decoder::decode_f64(Self, Bytes, FixedArray[Double], offset? : Int32, stride? : Int32) -> DecodeStatus raise Lc3Error
@@ -129,20 +118,17 @@ pub fn Encoder::new(FrameDuration, SampleRate, sr_pcm? : SampleRate) -> Self rai
 pub fn Encoder::pcm_sample_rate(Self) -> SampleRate
 pub fn Encoder::sample_rate(Self) -> SampleRate
 
+#derive(Eq, @debug.Debug)
 pub(all) enum FrameDuration {
   Dt2m5
   Dt5m
   Dt7m5
   Dt10m
 }
-pub fn FrameDuration::equal(Self, Self) -> Bool
 pub fn FrameDuration::from_us(Int32) -> Self raise Lc3Error
-pub fn FrameDuration::not_equal(Self, Self) -> Bool
-pub fn FrameDuration::to_repr(Self) -> @debug.Repr
 pub fn FrameDuration::to_us(Self) -> Int32
-pub impl Eq for FrameDuration
-pub impl @debug.Debug for FrameDuration
 
+#derive(Eq, @debug.Debug)
 pub struct FrameSideInfo {
   frame_bytes : Int32
   bandwidth : Bandwidth
@@ -162,6 +148,7 @@ pub struct FrameSideInfo {
   sns_gain : Int32
 }
 
+#derive(Eq, @debug.Debug)
 pub struct Lc3File {
   header : Lc3Header
   frames : Array[Bytes]
@@ -181,6 +168,7 @@ pub fn Lc3File::from_wav_auto(Bytes, FrameDuration, Int32, sr? : SampleRate) -> 
 pub fn Lc3File::parse(Bytes) -> Self raise Lc3Error
 pub fn Lc3File::to_bytes(Self) -> Bytes
 
+#derive(Eq, @debug.Debug)
 pub struct Lc3Header {
   frame_duration : FrameDuration
   sample_rate : SampleRate
@@ -189,11 +177,6 @@ pub struct Lc3Header {
   total_samples : Int32
   hrmode : Bool
 }
-pub fn Lc3Header::equal(Self, Self) -> Bool
-pub fn Lc3Header::not_equal(Self, Self) -> Bool
-pub fn Lc3Header::to_repr(Self) -> @debug.Repr
-pub impl Eq for Lc3Header
-pub impl @debug.Debug for Lc3Header
 
 type MultiChannelDecoder
 pub fn MultiChannelDecoder::channels(Self) -> Int32
@@ -223,6 +206,7 @@ pub fn MultiChannelEncoder::new(FrameDuration, SampleRate, Int32, sr_pcm? : Samp
 pub fn MultiChannelEncoder::pcm_sample_rate(Self) -> SampleRate
 pub fn MultiChannelEncoder::sample_rate(Self) -> SampleRate
 
+#derive(Eq, @debug.Debug)
 pub(all) enum SampleRate {
   Sr8k
   Sr16k
@@ -230,13 +214,8 @@ pub(all) enum SampleRate {
   Sr32k
   Sr48k
 }
-pub fn SampleRate::equal(Self, Self) -> Bool
 pub fn SampleRate::from_hz(Int32) -> Self raise Lc3Error
-pub fn SampleRate::not_equal(Self, Self) -> Bool
 pub fn SampleRate::to_hz(Self) -> Int32
-pub fn SampleRate::to_repr(Self) -> @debug.Repr
-pub impl Eq for SampleRate
-pub impl @debug.Debug for SampleRate
 
 type StreamDecoder
 pub fn StreamDecoder::concealed_channels(Self) -> Int32
@@ -265,18 +244,21 @@ pub fn StreamEncoder::set_bitrate(Self, Int32) -> Unit
 pub fn StreamEncoder::total_coded_samples(Self) -> Int32
 pub fn StreamEncoder::total_input_samples(Self) -> Int32
 
+#derive(Eq, @debug.Debug)
 pub struct WavF64 {
   sample_rate : Int32
   channels : Int32
   samples : FixedArray[Double]
 }
 
+#derive(Eq, @debug.Debug)
 pub struct WavS16 {
   sample_rate : Int32
   channels : Int32
   samples : FixedArray[Int32]
 }
 
+#derive(Eq, @debug.Debug)
 pub struct WavS24 {
   sample_rate : Int32
   channels : Int32

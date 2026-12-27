@@ -20,10 +20,11 @@
 /// Low Complexity Communication Codec (LC3, Bluetooth Spec v1.0 / ETSI TS 103 634).
 
 ///|
-/// Minimum and maximum standard LC3 frame sizes in bytes (non-HR mode).
+/// Minimum standard LC3 frame size in bytes (non-HR mode).
 pub const LC3_MIN_FRAME_BYTES : Int32 = 20
 
 ///|
+/// Maximum standard LC3 frame size in bytes (non-HR mode).
 pub const LC3_MAX_FRAME_BYTES : Int32 = 400
 
 ///|
@@ -38,6 +39,7 @@ pub const LC3_MAX_CHANNELS : Int32 = 8
 /// LC3 / LC3plus frame duration.
 /// Standard Bluetooth LE Audio LC3 uses `Dt7m5` (7.5 ms) and `Dt10m` (10 ms).
 /// LC3plus additionally defines `Dt2m5` (2.5 ms) and `Dt5m` (5 ms).
+#derive(Debug, Eq)
 pub(all) enum FrameDuration {
   Dt2m5
   Dt5m
@@ -46,32 +48,8 @@ pub(all) enum FrameDuration {
 }
 
 ///|
-pub impl Eq for FrameDuration with fn equal(self, other) {
-  match (self, other) {
-    (Dt2m5, Dt2m5) | (Dt5m, Dt5m) | (Dt7m5, Dt7m5) | (Dt10m, Dt10m) => true
-    _ => false
-  }
-}
-
-///|
-pub impl @debug.Debug for FrameDuration with fn to_repr(self) {
-  let name = match self {
-    Dt2m5 => "Dt2m5"
-    Dt5m => "Dt5m"
-    Dt7m5 => "Dt7m5"
-    Dt10m => "Dt10m"
-  }
-  @debug.Repr::ctor(name, [])
-}
-
-///|
-pub extend FrameDuration with Eq::{equal, not_equal}
-
-///|
-pub extend FrameDuration with @debug.Debug::{to_repr}
-
-///|
 /// LC3 core sampling rate (non-HR mode: 8 kHz to 48 kHz).
+#derive(Debug, Eq)
 pub(all) enum SampleRate {
   Sr8k
   Sr16k
@@ -81,37 +59,8 @@ pub(all) enum SampleRate {
 }
 
 ///|
-pub impl Eq for SampleRate with fn equal(self, other) {
-  match (self, other) {
-    (Sr8k, Sr8k)
-    | (Sr16k, Sr16k)
-    | (Sr24k, Sr24k)
-    | (Sr32k, Sr32k)
-    | (Sr48k, Sr48k) => true
-    _ => false
-  }
-}
-
-///|
-pub impl @debug.Debug for SampleRate with fn to_repr(self) {
-  let name = match self {
-    Sr8k => "Sr8k"
-    Sr16k => "Sr16k"
-    Sr24k => "Sr24k"
-    Sr32k => "Sr32k"
-    Sr48k => "Sr48k"
-  }
-  @debug.Repr::ctor(name, [])
-}
-
-///|
-pub extend SampleRate with Eq::{equal, not_equal}
-
-///|
-pub extend SampleRate with @debug.Debug::{to_repr}
-
-///|
 /// Coded audio bandwidth signalled in each LC3 frame header.
+#derive(Debug, Eq)
 pub(all) enum Bandwidth {
   Nb
   Wb
@@ -121,33 +70,8 @@ pub(all) enum Bandwidth {
 }
 
 ///|
-pub impl Eq for Bandwidth with fn equal(self, other) {
-  match (self, other) {
-    (Nb, Nb) | (Wb, Wb) | (Sswb, Sswb) | (Swb, Swb) | (Fb, Fb) => true
-    _ => false
-  }
-}
-
-///|
-pub impl @debug.Debug for Bandwidth with fn to_repr(self) {
-  let name = match self {
-    Nb => "Nb"
-    Wb => "Wb"
-    Sswb => "Sswb"
-    Swb => "Swb"
-    Fb => "Fb"
-  }
-  @debug.Repr::ctor(name, [])
-}
-
-///|
-pub extend Bandwidth with Eq::{equal, not_equal}
-
-///|
-pub extend Bandwidth with @debug.Debug::{to_repr}
-
-///|
 /// Status returned after decoding a single LC3 frame.
+#derive(Debug, Eq)
 pub(all) enum DecodeStatus {
   /// Frame decoded cleanly from valid bitstream bytes.
   Ok
@@ -156,30 +80,8 @@ pub(all) enum DecodeStatus {
 }
 
 ///|
-pub impl Eq for DecodeStatus with fn equal(self, other) {
-  match (self, other) {
-    (Ok, Ok) | (PlcConcealed, PlcConcealed) => true
-    _ => false
-  }
-}
-
-///|
-pub impl @debug.Debug for DecodeStatus with fn to_repr(self) {
-  let name = match self {
-    Ok => "Ok"
-    PlcConcealed => "PlcConcealed"
-  }
-  @debug.Repr::ctor(name, [])
-}
-
-///|
-pub extend DecodeStatus with Eq::{equal, not_equal}
-
-///|
-pub extend DecodeStatus with @debug.Debug::{to_repr}
-
-///|
 /// Errors raised by LC3 configuration, decoding, or container parsing APIs.
+#derive(Debug, Eq)
 pub(all) suberror Lc3Error {
   InvalidFrameDuration(Int32)
   InvalidSampleRate(Int32)
@@ -190,45 +92,28 @@ pub(all) suberror Lc3Error {
 }
 
 ///|
-pub impl Eq for Lc3Error with fn equal(self, other) {
-  match (self, other) {
-    (InvalidFrameDuration(a), InvalidFrameDuration(b)) => a == b
-    (InvalidSampleRate(a), InvalidSampleRate(b)) => a == b
-    (InvalidUpsampleRate(a1, a2), InvalidUpsampleRate(b1, b2)) =>
-      a1 == b1 && a2 == b2
-    (InvalidChannelCount(a), InvalidChannelCount(b)) => a == b
-    (InvalidFrameBytes(a), InvalidFrameBytes(b)) => a == b
-    (InvalidContainer(a), InvalidContainer(b)) => a == b
-    _ => false
-  }
-}
-
-///|
-pub impl @debug.Debug for Lc3Error with fn to_repr(self) {
+pub impl Show for Lc3Error with fn output(self : Lc3Error, logger : &Logger) -> Unit {
   match self {
-    InvalidFrameDuration(v) =>
-      @debug.Repr::ctor("InvalidFrameDuration", [(None, @debug.Repr(v))])
-    InvalidSampleRate(v) =>
-      @debug.Repr::ctor("InvalidSampleRate", [(None, @debug.Repr(v))])
-    InvalidUpsampleRate(a, b) =>
-      @debug.Repr::ctor("InvalidUpsampleRate", [
-        (None, @debug.Repr(a)),
-        (None, @debug.Repr(b)),
-      ])
-    InvalidChannelCount(v) =>
-      @debug.Repr::ctor("InvalidChannelCount", [(None, @debug.Repr(v))])
-    InvalidFrameBytes(v) =>
-      @debug.Repr::ctor("InvalidFrameBytes", [(None, @debug.Repr(v))])
-    InvalidContainer(s) =>
-      @debug.Repr::ctor("InvalidContainer", [(None, @debug.Repr(s))])
+    InvalidFrameDuration(us) =>
+      logger.write_string(
+        "Invalid LC3 frame duration: \{us} us (expected 2500, 5000, 7500, or 10000)",
+      )
+    InvalidSampleRate(hz) =>
+      logger.write_string(
+        "Invalid LC3 sample rate: \{hz} Hz (expected 8000, 16000, 24000, 32000, or 48000)",
+      )
+    InvalidUpsampleRate(sr_hz, pcm_hz) =>
+      logger.write_string(
+        "Invalid LC3 PCM rate \{pcm_hz} Hz < coded rate \{sr_hz} Hz",
+      )
+    InvalidChannelCount(ch) =>
+      logger.write_string("Invalid LC3 channel count: \{ch} (expected 1..8)")
+    InvalidFrameBytes(n) =>
+      logger.write_string("Invalid LC3 frame byte count: \{n}")
+    InvalidContainer(msg) =>
+      logger.write_string("Invalid audio container: \{msg}")
   }
 }
-
-///|
-pub extend Lc3Error with Eq::{equal, not_equal}
-
-///|
-pub extend Lc3Error with @debug.Debug::{to_repr}
 
 ///|
 /// Convert a frame duration in microseconds (2500, 5000, 7500, 10000) to `FrameDuration`.
@@ -300,8 +185,7 @@ fn SampleRate::index(self : SampleRate) -> Int32 {
 }
 
 ///|
-
-///|
+/// Convert a bandwidth index (`0..4` for `Nb..Fb`; values outside `0..3` map to `Fb`) to `Bandwidth`.
 pub fn Bandwidth::from_index(idx : Int32) -> Bandwidth {
   match idx {
     0 => Nb
@@ -313,6 +197,7 @@ pub fn Bandwidth::from_index(idx : Int32) -> Bandwidth {
 }
 
 ///|
+/// Return the normative 0-based bandwidth index (`0` = `Nb` .. `4` = `Fb`).
 pub fn Bandwidth::index(self : Bandwidth) -> Int32 {
   match self {
     Nb => 0
@@ -324,6 +209,7 @@ pub fn Bandwidth::index(self : Bandwidth) -> Int32 {
 }
 
 ///|
+/// Return the nominal LC3 `SampleRate` corresponding to this audio bandwidth.
 pub fn Bandwidth::to_srate(self : Bandwidth) -> SampleRate {
   match self {
     Nb => Sr8k

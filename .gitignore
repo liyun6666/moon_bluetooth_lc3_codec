@@ -3,5 +3,7 @@ target/
 .mooncakes/
 *.wav
 *.lc3
+!examples/*.wav
+!examples/*.lc3
 *.tmp
 __pycache__/

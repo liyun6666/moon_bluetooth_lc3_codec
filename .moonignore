@@ -1,0 +1,12 @@
+.DS_Store
+_build/
+target/
+target
+.mooncakes/
+.moonagent/
+
+# Exclude GitHub Pages web workbench bundle, CI configs, and binary audio examples from Mooncakes package zip
+docs/
+.github/
+examples/*.wav
+examples/*.lc3

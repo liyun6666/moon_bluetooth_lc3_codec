@@ -52,8 +52,14 @@ jobs:
       - name: Run test suite (native, zero warnings)
         run: moon test --target native --deny-warn
 
-      - name: Run production CLI self-check
-        run: moon run cmd/main
+      - name: Run full test suite in release mode (all targets, zero warnings)
+        run: moon test --target all --release --deny-warn
+
+      - name: Run production CLI self-check and example fixtures
+        run: |
+          moon run cmd/main
+          moon run cmd/main -- info examples/speech_16k_32kbps.lc3
+          moon run cmd/main -- verify examples/tone_44k1_24bit.wav -b 64000 -m 10
 
       - name: Run benchmark suite (release)
         run: moon run cmd/bench --release
@@ -66,6 +72,7 @@ jobs:
 
   cross-os:
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}

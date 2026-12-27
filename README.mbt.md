@@ -2,7 +2,7 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `wasm`, `js`, and `native` targets.
 
-## Features (`0.3.2`)
+## Features (`0.3.3`)
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -67,9 +67,10 @@ fn transcode_wav_roundtrip(
 ## Verification & Runnable Commands
 
 ```bash
-moon run cmd/main -- encode input_44k1.wav out.lc3 -b 64000 -m 10
-moon run cmd/main -- decode out.lc3 out_24b.wav -b 24 -r 44100
-moon run cmd/main -- info   out.lc3
+moon run cmd/main -- info   examples/speech_16k_32kbps.lc3
+moon run cmd/main -- verify examples/tone_44k1_24bit.wav -b 64000 -m 10
+moon run cmd/main -- encode examples/tone_44k1_24bit.wav out.lc3 -b 64000 -m 10
+moon run cmd/main -- decode examples/speech_16k_32kbps.lc3 out_24b.wav -b 24 --drop 3:2
 moon run cmd/bench --release                         # 6-profile multi-target benchmark
 moon build cmd/wasm_demo --target wasm-gc --release  # 322 KB Wasm-GC, 0 host imports
 moon check --deny-warn --target all
@@ -77,16 +78,16 @@ moon info
 moon test --target wasm-gc --deny-warn
 moon test --target wasm --deny-warn
 moon test --target js --deny-warn
-moon test --target native --deny-warn
+moon test --target all --release --deny-warn
 ```
 
-### Bidirectional Interoperability Against `google/liblc3` (120 Tests Across 4 Targets)
+### Bidirectional Interoperability Against `google/liblc3` (121 Tests Across 4 Targets)
 
 - **Decoder differential suites (`differential_test.mbt`, `differential_lc3plus_test.mbt`)**: 20 streams (`11` standard `7.5/10 ms` + `9` LC3plus non-HR `2.5/5 ms`) encoded by `elc3` and decoded by `dlc3` / `lc3_decode` PLC oracle (8-48 kHz, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 20 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
 - **Encoder interoperability suites (`interop_test.mbt`, `interop_lc3plus_test.mbt`)**: 29 scenarios (`13` standard `7.5/10 ms` + `16` LC3plus non-HR `2.5/5 ms`) cross-validated against `elc3`/`dlc3` (0 decode errors, 22/29 byte-for-byte identical; 4 `2.5/5 ms` `f0` diffs avoid an upstream `liblc3` `rm / sqrt(e0 * 0.0) = +inf` quirk).
-- **Production streaming, resampling, containers & fuzzing (`production_test.mbt`, `container_test.mbt`, `edge_cases_test.mbt`)**: `44.1 kHz <-> 48 kHz` sinc resampler (`> 75 dB` SNR, `> 60 dB` anti-alias), 128-sample `StreamEncoder`/`StreamDecoder` bit-exactness & live ABR, `probe_frame` pitch/bandwidth telemetry, 16/24/32f/64f WAV parsing + 24-bit `elc3`/`dlc3 -b 24` parity, `offset`/`stride`/overflow/EOF guards, `mbt check` API doctests, and 640-frame strided sentinel fuzzing (**120/120** tests on `wasm-gc`, `wasm`, `js`, and `native`, `91.7%–99.3%` core DSP coverage).
+- **Production streaming, resampling, containers & fuzzing (`production_test.mbt`, `container_test.mbt`, `edge_cases_test.mbt`)**: `44.1 kHz <-> 48 kHz` sinc resampler (`> 75 dB` SNR, `> 60 dB` anti-alias), 128-sample `StreamEncoder`/`StreamDecoder` bit-exactness & live ABR, `probe_frame` pitch/bandwidth telemetry, 16/24/32f/64f WAV parsing + 24-bit `elc3`/`dlc3 -b 24` parity, `offset`/`stride`/overflow/EOF guards, `mbt check` API doctests, and 640-frame strided sentinel fuzzing (**121/121** tests in debug and `--release` on `wasm-gc`, `wasm`, `js`, and `native`, `91.7%–99.3%` core DSP coverage).
 
-### Performance Summary (`0.3.2`, Node v22.20.0, i7-13650HX)
+### Performance Summary (`0.3.3`, Node v22.20.0, i7-13650HX)
 
 See [BENCHMARK.md](BENCHMARK.md) for full methodology, `> 100x` caching speedups, zero-allocation DSP optimizations, and same-session C `google/liblc3` comparison:
 
@@ -103,7 +104,7 @@ See [BENCHMARK.md](BENCHMARK.md) for full methodology, `> 100x` caching speedups
 ## Scope Boundaries & Release Notes
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
-- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.2`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository and have been marked deprecated.
+- **CI & Package History Notes**: Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.3`. Historical Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are pre-rename snapshots of this single repository and have been marked deprecated.
 
 ## References & Attribution
 

@@ -76,3 +76,34 @@ test "FrameDuration and SampleRate validation" {
   }
   assert_true(bad_sr is Err(_))
 }
+
+///|
+test "Lc3Error Show formatting and derived Eq/Debug on public data structs" {
+  let e1 : @moon_bluetooth_lc3_codec.Lc3Error = InvalidFrameDuration(1234)
+  let e2 : @moon_bluetooth_lc3_codec.Lc3Error = InvalidSampleRate(44100)
+  let e3 : @moon_bluetooth_lc3_codec.Lc3Error = InvalidUpsampleRate(
+    48000, 16000,
+  )
+  let e4 : @moon_bluetooth_lc3_codec.Lc3Error = InvalidChannelCount(0)
+  let e5 : @moon_bluetooth_lc3_codec.Lc3Error = InvalidFrameBytes(10)
+  let e6 : @moon_bluetooth_lc3_codec.Lc3Error = InvalidContainer("bad magic")
+  assert_true("\{e1}".contains("1234"))
+  assert_true("\{e2}".contains("44100"))
+  assert_true("\{e3}".contains("16000"))
+  assert_true("\{e4}".contains("1..8"))
+  assert_true("\{e5}".contains("10"))
+  assert_true("\{e6}".contains("bad magic"))
+  let enc = @moon_bluetooth_lc3_codec.Encoder::new(Dt10m, Sr16k)
+  let pcm = FixedArray::make(enc.frame_samples(), 0)
+  let frame = enc.encode_s16(pcm, 40)
+  let info1 = @moon_bluetooth_lc3_codec.probe_frame(frame, Dt10m, Sr16k)
+  let info2 = @moon_bluetooth_lc3_codec.probe_frame(frame, Dt10m, Sr16k)
+  assert_eq(info1, info2)
+  let wav_b = @moon_bluetooth_lc3_codec.encode_wav_s16(pcm, 16000, 1)
+  assert_eq(
+    @moon_bluetooth_lc3_codec.parse_wav_s16(wav_b),
+    @moon_bluetooth_lc3_codec.parse_wav_s16(wav_b),
+  )
+  let lc3_f = @moon_bluetooth_lc3_codec.Lc3File::from_wav(wav_b, Dt10m, 32000)
+  assert_eq(@moon_bluetooth_lc3_codec.Lc3File::parse(lc3_f.to_bytes()), lc3_f)
+}

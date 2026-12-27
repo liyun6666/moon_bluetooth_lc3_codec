@@ -1,6 +1,6 @@
-# Benchmark Report (`0.3.2`)
+# Benchmark Report (`0.3.3`)
 
-Reproducible performance measurements for `liyun6666/moon_bluetooth_lc3_codec` (`0.3.2`, zero C/FFI runtime dependencies), compared in the same session on the same host against compiled C `google/liblc3` (`gcc 16.1.0 -O2` / `-O3`) and earlier releases (`0.3.1`, `0.2.2`, `0.2.0`).
+Reproducible performance measurements for `liyun6666/moon_bluetooth_lc3_codec` (`0.3.2`–`0.3.3`, zero C/FFI runtime dependencies), compared in the same session on the same host against compiled C `google/liblc3` (`gcc 16.1.0 -O2` / `-O3`) and earlier releases (`0.3.1`, `0.2.2`, `0.2.0`).
 
 ## Test Environment
 

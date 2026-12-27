@@ -19,6 +19,7 @@
 
 ///|
 /// Decoded 16-bit signed PCM WAV payload (`[-32768, 32767]`).
+#derive(Debug, Eq)
 pub struct WavS16 {
   sample_rate : Int32
   channels : Int32
@@ -27,6 +28,7 @@ pub struct WavS16 {
 
 ///|
 /// Decoded 24-bit signed PCM WAV payload (`[-8388608, 8388607]`).
+#derive(Debug, Eq)
 pub struct WavS24 {
   sample_rate : Int32
   channels : Int32
@@ -35,6 +37,7 @@ pub struct WavS24 {
 
 ///|
 /// Decoded IEEE floating-point WAV payload (normalized `[-1.0, 1.0]`).
+#derive(Debug, Eq)
 pub struct WavF64 {
   sample_rate : Int32
   channels : Int32

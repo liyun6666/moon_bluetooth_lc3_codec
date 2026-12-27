@@ -46,7 +46,7 @@
    - GitHub Actions CI 覆盖 `moon fmt --check`、`moon check --deny-warn`、三端测试、`cmd/main`、`cmd/bench --release` 及 `cmd/wasm_demo` `wasm-gc`/`js` 构建；
    - 发布 `liyun6666/moon_bluetooth_lc3_codec@0.2.0` 至 `mooncakes.io` 与 GitHub `v0.2.0` 标签（注：`v0.2.0` 标签 CI 运行 `51075444073` 在 `moon 0.1.20261207` 上因 `cmd/wasm_demo/moon.pkg` 缺少 `pkgtype` 失败，已由 `v0.2.1` 修复）。
 
-### 后续维护与生产化升级（`0.2.1` – `0.3.2`）
+### 后续维护与生产化升级（`0.2.1` – `0.3.3`）
 - `0.2.1`：迁移 `cmd/wasm_demo` 至 `pkgtype(kind: "foreign_library")` 与 `#export_name`，修复 `moon 0.1.20261207+` `--deny-warn` 构建错误；
 - `0.2.2`：通过 V8 `--cpu-prof` 定位并将 `ltpf_dot` 改为 IEEE-754 `Double` 精确整数累加（消除 JS 端 `BigInt` 分配，2000 帧 JS 编码提速 4.18x），补充同机 C `google/liblc3`（`gcc -O2` / `-O3`）对照基准至 `BENCHMARK.md`，升级 CI `actions/checkout` 至 `v7`（Node 24），启用 GitHub Pages 在线演示（<https://liyun6666.github.io/moon_bluetooth_lc3_codec/>）；
 - `0.2.3`：加固 WAV 有符号块长回绕、`.lc3` 负数/上采样 `total_samples` 溢出、`decode_core` 切片偏移溢出、`load_f64` `NaN`/越界输入钳位及演示页面 `textContent` 安全渲染；
@@ -55,7 +55,8 @@
 - `0.2.7`：升级至 `moonc v1.0.0-rc3` 验证全量零警告，新增 24-bit PCM（`S24_3LE` 及 `WAVE_FORMAT_EXTENSIBLE`）与 32/64-bit IEEE 浮点 WAV 读写及 `Lc3File` 24-bit/浮点转码并与 `elc3` / `dlc3 -b 24` 对拍，CI 扩展至 `wasm-gc`、`wasm`、`js`、`native` 四端测试，正式标记早期改名前 Mooncakes 包废弃；
 - `0.2.8`：升级在线 Wasm-GC 演示工作台（LE Audio/Auracast/LC3plus 预设、元音共振峰人声与音乐琶音合成、麦克风录音、A/B/C 丢包置零对比试听、丢包边界波形放大与残差叠加、1024 点 FFT 频谱分析、`.lc3` 逐帧检查器与浏览器在线基准面板）及 README 架构图；
 - `0.3.0` – `0.3.1`：新增 512 相位 Blackman-Harris 窗 sinc 多相重采样器（支持 `44.1 kHz`/`22.05 kHz`/`96 kHz` 真实 WAV 文件直转，`> 75 dB` SNR）、支持 128 样本 WebAudio 任意分块与动态自适应码率切换的 `StreamEncoder`/`StreamDecoder`、免合成帧头解剖器 `probe_frame`、支持真实磁盘文件读写的 CLI 工具（`encode`/`decode`/`info`/`verify`）及零依赖 Node.js/浏览器 ES Module SDK（`docs/lc3.mjs`），四端 111/111 测试全通；
-- `0.3.2`：消除 `inspectLc3` 容器重复解析 `O(N^2)` 瓶颈（1001 声道帧 `372.49 ms -> 1.32 ms`，提速 `282.2x`）与流式分块 sinc 核重复构建瓶颈（690x128 样本 WebAudio 分块 `1077.37 ms -> 6.20 ms`，提速 `173.7x`）；实现核心编解码热路径稳态零堆分配、预计算 SNS 斜率表与转置 DCT-16、`clz` 算术编码归一化、TNS 标量寄存器提升与 `ord <= 4` 快速分支（`wasm-gc` 稳态编码 `170.4x–686.8x RT`、解码 `479.2x–1832.2x RT`，16–48 kHz 达标量 C `liblc3 -O2` 的 `1.67x–3.25x` 以内，全部校验和 100% 一致）；补齐 `mbt check` 公开 API 文档测试与 Linux/macOS/Windows 三平台 CI 矩阵，四端 **120/120** 测试全通（核心 DSP 模块覆盖率 `91.7%–99.3%`）。
+- `0.3.2`：消除 `inspectLc3` 容器重复解析 `O(N^2)` 瓶颈（1001 声道帧 `372.49 ms -> 1.32 ms`，提速 `282.2x`）与流式分块 sinc 核重复构建瓶颈（690x128 样本 WebAudio 分块 `1077.37 ms -> 6.20 ms`，提速 `173.7x`）；实现核心编解码热路径稳态零堆分配、预计算 SNS 斜率表与转置 DCT-16、`clz` 算术编码归一化、TNS 标量寄存器提升与 `ord <= 4` 快速分支（`wasm-gc` 稳态编码 `170.4x–686.8x RT`、解码 `479.2x–1832.2x RT`，16–48 kHz 达标量 C `liblc3 -O2` 的 `1.67x–3.25x` 以内，全部校验和 100% 一致）；补齐 `mbt check` 公开 API 文档测试与 Linux/macOS/Windows 三平台 CI 矩阵；
+- `0.3.3`：迁移全部公开数据与错误类型至 MoonBit 1.0 RC3 `#derive(Debug, Eq)` 与 `Show for Lc3Error`，补齐 100% 公开符号文档注释，新增 `.moonignore` 发包过滤与 `examples/` 开箱即用音频样例，并在 CI 中加入 `moon test --target all --release --deny-warn`（四后端 debug + release **121/121** 测试全通，核心 DSP 模块覆盖率 `91.7%–99.3%`）。
 
 ### 明确非目标（边界说明）
 - 不实现蓝牙主机协议栈（BLE ISO / HCI / GAP / BAP 传输层），专注纯音频编解码与 `.lc3`/`.wav` 容器层；
