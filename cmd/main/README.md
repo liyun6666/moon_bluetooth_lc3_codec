@@ -21,6 +21,11 @@ moon run cmd/main -- verify input.wav -b 64000 -m 10
 moon run cmd/main
 ```
 
+`PLC concealed` counts channel-frames recovered by the decoder, including
+corrupt frames and any losses requested with `--drop`. One lost stereo block
+counts as two. The library method `Lc3File::decode_to_wav_rate_with_plc`
+returns the same count alongside the WAV bytes for ordinary decoding.
+
 Build a standalone native binary:
 
 ```bash

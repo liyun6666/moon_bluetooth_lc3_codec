@@ -1,6 +1,53 @@
-# Benchmark Report (`0.3.3`)
+# Benchmark Report (`0.3.4`)
 
-Reproducible performance measurements for `liyun6666/moon_bluetooth_lc3_codec` (`0.3.2`–`0.3.3`, zero C/FFI runtime dependencies), compared in the same session on the same host against compiled C `google/liblc3` (`gcc 16.1.0 -O2` / `-O3`) and earlier releases (`0.3.1`, `0.2.2`, `0.2.0`).
+## Reproduce on the current checkout
+
+Run from the repository root. The first command only needs MoonBit. The last
+command also needs Git, GCC with C11 and `clock_gettime`, Node.js, a working
+MoonBit native toolchain and network access on first use.
+
+```bash
+moon run cmd/bench --release
+moon run cmd/bench --release --target wasm-gc -- 2000
+moon run tools/reference.mbtx
+```
+
+The benchmark prints elapsed milliseconds, RTF, real-time speed and a
+checksum for each of six profiles. It warms up with 20 frames, then takes
+the median of five encoder times and five decoder times. Each trial uses
+fresh codec state and repeats the same input PCM block. The decoder reads
+all encoded blocks in order. Timing excludes setup, file I/O and process
+startup. The checksum sums the first coded byte and first decoded sample
+per block. The default 200-frame run produced `6657522` on Windows.
+
+The [reference script](tools/reference.mbtx) checks out
+[google/liblc3 at f9c127f](https://github.com/google/liblc3/tree/f9c127fd35975a0494b9e187589501ee984dc4b6)
+(Apache-2.0) in `_build/liblc3`. It verifies the revision and clean tree,
+builds `elc3`, `dlc3` and the [standalone C benchmark](tools/bench_liblc3.c),
+and uses the native CLI built from this checkout. The codec has no runtime
+dependency on those C tools.
+
+The script generates 60 ms of synthetic S16 PCM for each of 20 mono
+combinations (8/16/24/32/48 kHz × 2.5/5/7.5/10 ms at 96 kbps) plus 48 kHz
+10 ms stereo at 160 kbps. Both encoders produce a file. Both decoders read
+each file. The checks require matching WAV headers and lengths, no decoder
+errors or unexpected PLC, peak decoder difference ≤ 1 LSB, RMS ≤ 0.1 LSB
+and MoonBit round-trip SNR ≥ 10 dB for each stream. A separate damaged
+frame verifies CLI concealment counts. Generated inputs and outputs stay
+under `_build/reference/`.
+
+The same run compares 500 frames per profile on C `-O2` and `-O3` and all
+four MoonBit targets. Inspect `_build/reference/benchmarks.txt` for the
+toolchain versions, measurements and any checksum differences. CPU speed,
+compiler settings and runtime warmup affect timings. CI checks correctness
+without imposing a speed threshold.
+
+## Historical measurements from 0.3.2–0.3.3
+
+The tables below record earlier sessions. The old per-stage benchmark
+decoded a repeated final frame, and the end-to-end table includes different
+startup costs. Use the current commands above for comparisons on new hardware.
+The cache speedups below refer to the specific historical workloads.
 
 ## Test Environment
 
@@ -93,9 +140,3 @@ All four backends below were measured back-to-back in one session (`bench_liblc3
   - `inspectLc3` (`282.2x`) and WebAudio 128-sample chunked sinc resampling (`173.7x`) achieved `> 100x` speedups because prior implementations repeated container parsing or 12,288-tap trigonometric kernel synthesis per call.
   - By contrast, single-frame LC3 encoding/decoding in `wasm-gc` (`0.3.2`) already runs within **`1.67x–3.25x`** of `gcc -O2` C `liblc3` on 16–48 kHz profiles (`170x–1,832x` real-time). LC3's 24-bit context-adaptive arithmetic range coder (`spec.mbt`, `bits.mbt`, `bits_enc.mbt`), TNS all-pole lattice filter (`tns.mbt`), and mixed-radix MDCT (`mdct.mbt`) carry strict serial bit-by-bit and bin-by-bin data dependencies, and `liblc3` uses `float32` whereas this library uses IEEE-754 `Double` (`float64`) throughout DSP stages. Consequently, further single-core scalar speedups on single-frame encode/decode are physically bounded by native C performance (~2x ceiling) unless multi-file worker parallelism or SIMD `float32x4` intrinsics are introduced.
 - **Clock/scheduling variance**: Laptop dynamic CPU frequency boost shifts absolute sub-50 ms timings across separate power/thermal sessions; always compare ratios measured back-to-back within the same session.
-- **Reproduce**:
-  ```bash
-  moon run cmd/bench --release
-  moon build cmd/wasm_demo --target wasm-gc --release
-  moon build cmd/wasm_demo --target js --release
-  ```

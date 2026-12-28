@@ -159,6 +159,7 @@ pub fn Lc3File::decode_pcm_s24(Self, sr_pcm? : SampleRate) -> (FixedArray[Int32]
 pub fn Lc3File::decode_to_wav(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
 pub fn Lc3File::decode_to_wav_f32(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
 pub fn Lc3File::decode_to_wav_rate(Self, Int32, bit_depth? : Int32) -> Bytes raise Lc3Error
+pub fn Lc3File::decode_to_wav_rate_with_plc(Self, Int32, bit_depth? : Int32) -> (Bytes, Int32) raise Lc3Error
 pub fn Lc3File::decode_to_wav_s24(Self, sr_pcm? : SampleRate) -> Bytes raise Lc3Error
 pub fn Lc3File::from_pcm_f64(FrameDuration, SampleRate, Int32, Int32, FixedArray[Double], sr_pcm? : SampleRate) -> Self raise Lc3Error
 pub fn Lc3File::from_pcm_s16(FrameDuration, SampleRate, Int32, Int32, FixedArray[Int32], sr_pcm? : SampleRate) -> Self raise Lc3Error

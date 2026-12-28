@@ -17,9 +17,7 @@
 /// `liyun6666/moon_bluetooth_lc3_codec`.
 ///
 /// Runs `Encoder` and `Decoder` on 6 standard Bluetooth LE Audio LC3 profiles
-/// (200 frames each = 2.0 s @ 10 ms / 1.5 s @ 7.5 ms). Can be executed directly
-/// via `moon run cmd/bench` or timed externally across `native`, `js`, and
-/// `wasm-gc` targets with zero C/FFI dependencies.
+/// with 200 frames per profile by default. Timings exclude codec setup.
 
 ///|
 fn bench_signal(n_samples : Int32, sr_hz : Int32) -> FixedArray[Int32] {
@@ -37,6 +35,59 @@ fn bench_signal(n_samples : Int32, sr_hz : Int32) -> FixedArray[Int32] {
 }
 
 ///|
+fn measure(
+  dt : @lc3.FrameDuration,
+  sr : @lc3.SampleRate,
+  channels : Int32,
+  block_bytes : Int32,
+  pcm : FixedArray[Int32],
+  nframes : Int32,
+) -> (Double, Double, Int32) raise @lc3.Lc3Error {
+  let out = FixedArray::make(pcm.length(), 0)
+  let blocks = FixedArray::make(nframes, b"")
+  let enc = @lc3.MultiChannelEncoder::new(dt, sr, channels)
+  let dec = @lc3.MultiChannelDecoder::new(dt, sr, channels)
+  let mut checksum = 0
+  let enc_start = @timer.monotonic_clock_start()
+  for i in 0..<nframes {
+    blocks[i] = enc.encode_block_s16(pcm, block_bytes)
+    checksum += blocks[i][0].to_int()
+  }
+  let enc_us = @timer.monotonic_clock_end(enc_start)
+  let dec_start = @timer.monotonic_clock_start()
+  for block in blocks {
+    if dec.decode_block_s16(block, out) != 0 {
+      abort("unexpected PLC on benchmark data")
+    }
+    checksum += out[0]
+  }
+  (enc_us, @timer.monotonic_clock_end(dec_start), checksum)
+}
+
+///|
+fn fixed(value : Double, digits : Int32) -> String {
+  let scale = @math.pow(10.0, digits.to_double())
+  let n = (value * scale + 0.5).to_int64()
+  let whole = n / scale.to_int64()
+  let frac = (n % scale.to_int64()).to_string().pad_start(digits, '0')
+  "\{whole}.\{frac}"
+}
+
+///|
+fn timing(us : Double, audio_us : Double) -> String {
+  if us <= 0.0 {
+    abort("elapsed time below clock resolution")
+  }
+  "\{fixed(us / 1000.0, 3)} ms RTF=\{fixed(us / audio_us, 6)} \{fixed(audio_us / us, 1)}x RT"
+}
+
+///|
+test "timing reports milliseconds, RTF and its reciprocal" {
+  assert_eq(timing(1250.0, 1000000.0), "1.250 ms RTF=0.001250 800.0x RT")
+  assert_eq(timing(15000.0, 7500.0), "15.000 ms RTF=2.000000 0.5x RT")
+}
+
+///|
 fn run_profile(
   label : String,
   dt : @lc3.FrameDuration,
@@ -45,29 +96,54 @@ fn run_profile(
   channels : Int32,
   nframes : Int32,
 ) -> Int32 raise @lc3.Lc3Error {
-  let ns = @lc3.frame_samples(dt, sr)
   let block_bytes = @lc3.frame_block_bytes(dt, channels, bitrate)
-  let pcm = bench_signal(ns * channels, sr.to_hz())
-  let out : FixedArray[Int32] = FixedArray::make(ns * channels, 0)
-  let enc = @lc3.MultiChannelEncoder::new(dt, sr, channels)
-  let dec = @lc3.MultiChannelDecoder::new(dt, sr, channels)
+  let pcm = bench_signal(@lc3.frame_samples(dt, sr) * channels, sr.to_hz())
+  ignore(measure(dt, sr, channels, block_bytes, pcm, 20))
+  let enc_times : Array[Double] = []
+  let dec_times : Array[Double] = []
   let mut checksum = 0
-  for _f = 0; _f < nframes; _f = _f + 1 {
-    let block = enc.encode_block_s16(pcm, block_bytes)
-    let plc = dec.decode_block_s16(block, out)
-    checksum += plc + block[0].to_int() + out[0]
+  for trial in 0..<5 {
+    let (enc, dec, sum) = measure(dt, sr, channels, block_bytes, pcm, nframes)
+    if trial > 0 && sum != checksum {
+      abort("non-deterministic checksum for \{label}")
+    }
+    checksum = sum
+    enc_times.push(enc)
+    dec_times.push(dec)
   }
+  enc_times.sort()
+  dec_times.sort()
+  let audio_us = dt.to_us().to_double() * nframes.to_double()
   println(
-    "  \{label}: \{nframes} frames (\{block_bytes} B/block), checksum=\{checksum}",
+    "  \{label} | enc \{timing(enc_times[2], audio_us)} | dec \{timing(dec_times[2], audio_us)} | checksum=\{checksum}",
   )
   checksum
 }
 
 ///|
+#cfg(target="js")
+let arg_start = 2 // Node.js includes both the runtime and the script path.
+
+///|
+#cfg(not(target="js"))
+let arg_start = 1
+
+///|
 fn main {
-  let nframes = 200
+  let args = @env.args()
+  let nframes = match args[arg_start:] {
+    [] => 200
+    [value] => @string.parse_int(value) catch { _ => 0 }
+    _ => 0
+  }
+  if nframes < 100 || nframes > 10000 {
+    println(
+      "Usage: moon run cmd/bench --release -- [frames per profile: 100..10000]",
+    )
+    @env.exit(2)
+  }
   println(
-    "moon_bluetooth_lc3_codec 0.3.3 benchmark (\{nframes} frames/profile)",
+    "LC3 benchmark (\{nframes} frames/profile, 20 warmup, median of 5, RTF=time/audio)",
   )
   try {
     let mut total = 0
@@ -86,6 +162,9 @@ fn main {
     )
     println("  done, total_checksum=\{total}")
   } catch {
-    e => println("Error: \{@debug.to_string(e)}")
+    e => {
+      println("Error: \{@debug.to_string(e)}")
+      @env.exit(1)
+    }
   }
 }

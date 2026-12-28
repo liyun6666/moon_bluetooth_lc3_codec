@@ -2,6 +2,13 @@
 
 All notable changes to `liyun6666/moon_bluetooth_lc3_codec` are documented in this file.
 
+## `0.3.4` - 2026-12-28
+
+- Fixed CLI PLC counts for damaged frames and added `Lc3File::decode_to_wav_rate_with_plc`. The existing WAV API retains its return type.
+- Added per-profile encoder and decoder timings, RTF, real-time speed and an optional frame count to `cmd/bench`.
+- Added `tools/reference.mbtx` to generate 21 bidirectional interoperability cases and compare all four MoonBit backends with pinned Google liblc3 builds at `-O2` and `-O3`.
+- Expanded macOS and Windows CI to all four backends in debug and release. Linux also runs the external reference checks.
+
 ## `0.3.3` - 2026-12-27
 
 ### Changed & Improved

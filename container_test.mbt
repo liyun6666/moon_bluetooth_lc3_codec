@@ -14,6 +14,38 @@
 // limitations under the License.
 
 ///|
+test "WAV export counts only damaged channels before converting sample rate" {
+  let file = @moon_bluetooth_lc3_codec.Lc3File::from_pcm_s16(
+    Dt10m,
+    Sr16k,
+    64000,
+    2,
+    FixedArray::makei(1280, i => i * 7),
+  )
+  let block = file.frames[1]
+  let (_, clean) = file.decode_to_wav_rate_with_plc(16000)
+  assert_eq(clean, 0)
+  // Invalidate the second channel's SNS code without changing block length.
+  file.frames[1] = Bytes::makei(block.length(), i => {
+    if i < block.length() / 2 {
+      block[i]
+    } else {
+      b'\xff'
+    }
+  })
+  for hz in [16000, 48000, 44100, 8000] {
+    for bit_depth in [16, 24, 32] {
+      let (wav, plc) = file.decode_to_wav_rate_with_plc(hz, bit_depth~)
+      assert_eq(plc, 1)
+      assert_eq(wav, file.decode_to_wav_rate(hz, bit_depth~))
+    }
+  }
+  file.frames[1] = Bytes::make(block.length(), b'\xff')
+  let (_, both) = file.decode_to_wav_rate_with_plc(16000)
+  assert_eq(both, 2)
+}
+
+///|
 test "WAV S16 encode and parse roundtrip preserves signed extrema" {
   let pcm : FixedArray[Int32] = [-32768, -1234, 0, 1234, 32767, -1]
   let wav = @moon_bluetooth_lc3_codec.encode_wav_s16(pcm, 16000, 2)

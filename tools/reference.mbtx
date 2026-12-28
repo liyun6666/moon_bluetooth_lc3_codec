@@ -1,0 +1,281 @@
+----
+import {
+  "moonbitlang/async/shell",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/math",
+  "moonbitlang/x/fs",
+}
+----
+
+// SPDX-License-Identifier: Apache-2.0
+// Build the checkout's native CLI, never an already-published codec package.
+
+///|
+const REV = "f9c127fd35975a0494b9e187589501ee984dc4b6"
+
+///|
+const SRC = "_build/liblc3"
+
+///|
+const DIR = "_build/reference"
+
+///|
+async fn checked(program : String, args : Array[String]) -> String {
+  let result = @shell.Cmd(program, args).output()
+  if result.exit_code() != 0 || result.stderr().contains("Warning: Decoding") {
+    fail("\{program} \{args.join(" ")}\n\{result.stdout()}\n\{result.stderr()}")
+  }
+  result.stdout()
+}
+
+///|
+async fn prepare() -> Unit {
+  @shell.Cmd("moon", ["build", "cmd/main", "--target", "native", "--release"]).run()
+  if !@fs.path_exists(DIR) {
+    @fs.create_dir(DIR)
+  }
+  if !@fs.path_exists(SRC) {
+    @shell.Cmd("git", [
+      "clone",
+      "--no-checkout",
+      "https://github.com/google/liblc3.git",
+      SRC,
+    ]).run()
+    @shell.Cmd("git", ["-C", SRC, "checkout", "--detach", REV]).run()
+  }
+  let head = checked("git", ["-C", SRC, "rev-parse", "HEAD"])
+  let changes = checked("git", ["-C", SRC, "status", "--porcelain"])
+  if head.trim() != REV[:] || !changes.is_empty() {
+    fail(
+      "Expected clean \{SRC} at \{REV}. Move the existing checkout aside first.",
+    )
+  }
+  println("google/liblc3 \{REV}")
+  @shell.Cmd("gcc", ["--version"]).run()
+  for name in ["elc3", "dlc3", "bench-O2", "bench-O3"] {
+    let opt = if name == "bench-O3" { "-O3" } else { "-O2" }
+    let args = [
+      "-std=gnu11",
+      opt,
+      "-DNDEBUG",
+      "-I\{SRC}/include",
+      "-I\{SRC}/src",
+    ]
+    for
+      unit in [
+        "attdet", "bits", "bwdet", "energy", "lc3", "ltpf", "mdct", "plc", "sns",
+        "spec", "tables", "tns",
+      ] {
+      args.push("\{SRC}/src/\{unit}.c")
+    }
+    if name == "elc3" || name == "dlc3" {
+      for unit in [name, "lc3bin", "wave"] {
+        args.push("\{SRC}/tools/\{unit}.c")
+      }
+    } else {
+      args.push("tools/bench_liblc3.c")
+    }
+    args.append(["-lm", "-o", "\{DIR}/\{name}.exe"])
+    @shell.Cmd("gcc", args).run()
+  }
+}
+
+// Canonical S16 WAV fixture. Different channel frequencies expose channel swaps.
+
+///|
+fn fixture(hz : Int32, ch : Int32) -> Bytes {
+  let samples = hz * 60 / 1000
+  let size = samples * ch * 2
+  let buf = @buffer.Buffer()
+  buf.write_bytesview(b"RIFF")
+  buf.write_int_le(size + 36)
+  buf.write_bytesview(b"WAVEfmt ")
+  buf.write_int_le(16)
+  buf.write_uint16_le(1)
+  buf.write_uint16_le(ch.to_uint16())
+  buf.write_int_le(hz)
+  buf.write_int_le(hz * ch * 2)
+  buf.write_uint16_le((ch * 2).to_uint16())
+  buf.write_uint16_le(16)
+  buf.write_bytesview(b"data")
+  buf.write_int_le(size)
+  for i in 0..<samples {
+    let t = i.to_double() / hz.to_double()
+    for c in 0..<ch {
+      let phase = 6.283185307179586 * t
+      let x = 11000.0 *
+        @math.sin(phase * (320.0 + 130.0 * c.to_double() + 1200.0 * t)) +
+        5000.0 * @math.sin(phase * 940.0) +
+        2500.0 * @math.cos(phase * 2600.0)
+      buf.write_uint16_le(x.to_int().to_uint16())
+    }
+  }
+  buf.to_bytes()
+}
+
+///|
+fn s16(data : Bytes, i : Int32) -> Int32 {
+  (data[i].to_int() | (data[i + 1].to_int() << 8)) << 16 >> 16
+}
+
+///|
+fn compare_pcm(
+  input : Bytes,
+  a : Bytes,
+  b : Bytes,
+) -> (Int32, Double, Double) raise {
+  for wav in [a, b] {
+    guard wav.length() == input.length() && wav[:44] == input[:44] else {
+      fail("Unexpected WAV length or header")
+    }
+  }
+  let mut peak = 0
+  let mut energy = 0.0
+  let mut noise = 0.0
+  let mut diff = 0.0
+  for i = 44; i < input.length(); i = i + 2 {
+    let x = s16(input, i).to_double()
+    let y = s16(a, i)
+    let d = (y - s16(b, i)).abs()
+    if d > peak {
+      peak = d
+    }
+    diff += d.to_double() * d.to_double()
+    energy += x * x
+    noise += (x - y.to_double()) * (x - y.to_double())
+  }
+  let rms = (diff * 2.0 / (input.length() - 44).to_double()).sqrt()
+  let snr = 10.0 * @math.log10(energy / noise)
+  guard peak <= 1 && rms <= 0.1 && snr >= 10.0 else {
+    fail("PCM comparison failed: peak=\{peak} RMS=\{rms} SNR=\{snr}")
+  }
+  (peak, rms, snr)
+}
+
+///|
+async fn check_profile(
+  cli : String,
+  hz : Int32,
+  ms : String,
+  ch : Int32,
+) -> Unit {
+  let key = "\{DIR}/\{hz}-\{ms}ms-\{ch}ch"
+  let input = fixture(hz, ch)
+  let bitrate = if ch == 2 { "160000" } else { "96000" }
+  @fs.write_bytes_to_file("\{key}.wav", input)
+  println("Checking \{key} @ \{bitrate} bps")
+  ignore(
+    checked(cli, [
+      "encode",
+      "\{key}.wav",
+      "\{key}-mb.lc3",
+      "-m",
+      ms,
+      "-b",
+      bitrate,
+    ]),
+  )
+  ignore(
+    checked("\{DIR}/elc3.exe", [
+      "-m",
+      ms,
+      "-b",
+      bitrate,
+      "\{key}.wav",
+      "\{key}-c.lc3",
+    ]),
+  )
+  for src in ["mb", "c"] {
+    let file = "\{key}-\{src}"
+    let log = checked(cli, ["decode", "\{file}.lc3", "\{file}-mb.wav"])
+    guard log.contains("PLC concealed=0 ") else { fail(log) }
+    ignore(checked("\{DIR}/dlc3.exe", ["\{file}.lc3", "\{file}-c.wav"]))
+    let (peak, rms, snr) = compare_pcm(
+      input,
+      @fs.read_file_to_bytes("\{file}-mb.wav"),
+      @fs.read_file_to_bytes("\{file}-c.wav"),
+    )
+    println(
+      "  \{src} encoder | decoder delta peak=\{peak} rms=\{rms} LSB | SNR=\{snr} dB",
+    )
+  }
+  if hz == 16000 && ms == "10" && ch == 1 {
+    let data = @fs.read_file_to_bytes("\{key}-mb.lc3")
+    let start = data[2].to_int() + 256 * data[3].to_int() + 2
+    let size = data[start - 2].to_int() + 256 * data[start - 1].to_int()
+    let bad = Bytes::makei(data.length(), i => {
+      if i >= start && i < start + size {
+        b'\xff'
+      } else {
+        data[i]
+      }
+    })
+    @fs.write_bytes_to_file("\{key}-bad.lc3", bad)
+    let log = checked(cli, ["decode", "\{key}-bad.lc3", "\{key}-bad.wav"])
+    guard log.contains("PLC concealed=1 ") else { fail(log) }
+    let combined = checked(cli, [
+      "decode",
+      "\{key}-bad.lc3",
+      "\{key}-drop.wav",
+      "--drop",
+      "2:2",
+    ])
+    guard combined.contains("PLC concealed=3 ") else { fail(combined) }
+    println("  CLI damaged frame: PLC=1, with two additional drops: PLC=3")
+  }
+}
+
+///|
+async fn main {
+  prepare()
+  let path = "_build/native/release/build/cmd/main/main"
+  let cli = if @fs.path_exists(path + ".exe") { path + ".exe" } else { path }
+  for hz in [8000, 16000, 24000, 32000, 48000] {
+    for ms in ["2.5", "5", "7.5", "10"] {
+      check_profile(cli, hz, ms, 1)
+    }
+  }
+  check_profile(cli, 48000, "10", 2)
+  println(
+    "21 bidirectional profiles passed. Benchmarks: 500 frames, 20 warmup, median of 5",
+  )
+  let reports : Array[String] = [
+    "google/liblc3 \{REV}, 500 frames, 20 warmup, median of 5",
+    checked("gcc", ["--version"]),
+    checked("moon", ["version", "--all"]),
+    checked("node", ["--version"]),
+  ]
+  let mut baseline = ""
+  for target in ["O2", "O3", "native", "wasm-gc", "wasm", "js"] {
+    let (label, output) = if target == "O2" || target == "O3" {
+      ("C liblc3 -\{target}", checked("\{DIR}/bench-\{target}.exe", []))
+    } else {
+      (
+        "MoonBit \{target}",
+        checked("moon", [
+          "run", "cmd/bench", "--release", "--target", target, "--", "500",
+        ]),
+      )
+    }
+    println("\{label}\n\{output}")
+    reports.push("\{label}\n\{output}")
+    let sums : Array[String] = []
+    for line in output.split("\n") {
+      if line.split_once(" | checksum=") is Some((_, sum)) {
+        sums.push(sum.trim().to_owned())
+      }
+    }
+    guard sums.length() == 6 else { fail("Incomplete benchmark for \{label}") }
+    if target == "O2" {
+      baseline = sums.join(",")
+    } else if sums.join(",") != baseline {
+      // C floating-point code generation can vary. PCM tolerances above
+      // determine interoperability, while the checksum is diagnostic.
+      let note = "\{label}: profile checksums differ from C -O2"
+      println(note)
+      reports.push(note)
+    }
+  }
+  @fs.write_string_to_file("\{DIR}/benchmarks.txt", reports.join("\n"))
+  println("Saved \{DIR}/benchmarks.txt")
+}

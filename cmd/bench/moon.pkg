@@ -1,6 +1,9 @@
 import {
+  "moonbitlang/core/bench" @timer,
   "moonbitlang/core/debug",
+  "moonbitlang/core/env",
   "moonbitlang/core/math",
+  "moonbitlang/core/string",
   "liyun6666/moon_bluetooth_lc3_codec" @lc3,
 }
 

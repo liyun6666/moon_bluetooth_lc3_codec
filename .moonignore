@@ -8,5 +8,6 @@ target
 # Exclude GitHub Pages web workbench bundle, CI configs, and binary audio examples from Mooncakes package zip
 docs/
 .github/
+tools/
 examples/*.wav
 examples/*.lc3

@@ -2,7 +2,9 @@
 
 Pure-MoonBit implementation of the **Bluetooth LE Audio Low Complexity Communication Codec (LC3)**, conforming to **Bluetooth SIG LC3 Specification v1.0** and **ETSI TS 103 634** (non-HR profile), with zero C/FFI runtime dependencies across `wasm-gc`, `wasm`, `js`, and `native` targets.
 
-## Features (`0.3.3`)
+## Features (`0.3.4`)
+
+- **PLC reporting**. `Lc3File::decode_to_wav_rate_with_plc` returns WAV bytes and the concealed channel-frame count in one pass. The CLI reports this count even without simulated loss.
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -71,7 +73,7 @@ moon run cmd/main -- info   examples/speech_16k_32kbps.lc3
 moon run cmd/main -- verify examples/tone_44k1_24bit.wav -b 64000 -m 10
 moon run cmd/main -- encode examples/tone_44k1_24bit.wav out.lc3 -b 64000 -m 10
 moon run cmd/main -- decode examples/speech_16k_32kbps.lc3 out_24b.wav -b 24 --drop 3:2
-moon run cmd/bench --release                         # 6-profile multi-target benchmark
+moon run cmd/bench --release                         # 6 profiles, enc/dec ms, RTF and checksum
 moon build cmd/wasm_demo --target wasm-gc --release  # 322 KB Wasm-GC, 0 host imports
 moon check --deny-warn --target all
 moon info
@@ -81,11 +83,15 @@ moon test --target js --deny-warn
 moon test --target all --release --deny-warn
 ```
 
-### Bidirectional Interoperability Against `google/liblc3` (121 Tests Across 4 Targets)
+### Verification against `google/liblc3`
+
+The CI workflow runs all four MoonBit targets in debug and release mode on Linux, macOS and Windows. Linux also builds the reference tools and checks 21 freshly generated profiles in both directions. To reproduce that step from a Git checkout, run `moon run tools/reference.mbtx` with Git, GCC, Node.js and the native MoonBit toolchain installed. See [BENCHMARK.md](BENCHMARK.md) for the pinned upstream revision, generated signals and acceptance thresholds.
+
+The regular `moon test` suite uses stored reference vectors. The following results describe those fixtures and the offline liblc3 comparisons performed for v0.3.3.
 
 - **Decoder differential suites (`differential_test.mbt`, `differential_lc3plus_test.mbt`)**: 20 streams (`11` standard `7.5/10 ms` + `9` LC3plus non-HR `2.5/5 ms`) encoded by `elc3` and decoded by `dlc3` / `lc3_decode` PLC oracle (8-48 kHz, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 20 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
 - **Encoder interoperability suites (`interop_test.mbt`, `interop_lc3plus_test.mbt`)**: 29 scenarios (`13` standard `7.5/10 ms` + `16` LC3plus non-HR `2.5/5 ms`) cross-validated against `elc3`/`dlc3` (0 decode errors, 22/29 byte-for-byte identical; 4 `2.5/5 ms` `f0` diffs avoid an upstream `liblc3` `rm / sqrt(e0 * 0.0) = +inf` quirk).
-- **Production streaming, resampling, containers & fuzzing (`production_test.mbt`, `container_test.mbt`, `edge_cases_test.mbt`)**: `44.1 kHz <-> 48 kHz` sinc resampler (`> 75 dB` SNR, `> 60 dB` anti-alias), 128-sample `StreamEncoder`/`StreamDecoder` bit-exactness & live ABR, `probe_frame` pitch/bandwidth telemetry, 16/24/32f/64f WAV parsing + 24-bit `elc3`/`dlc3 -b 24` parity, `offset`/`stride`/overflow/EOF guards, `mbt check` API doctests, and 640-frame strided sentinel fuzzing (**121/121** tests in debug and `--release` on `wasm-gc`, `wasm`, `js`, and `native`, `91.7%–99.3%` core DSP coverage).
+- **Production streaming, resampling, containers & fuzzing (`production_test.mbt`, `container_test.mbt`, `edge_cases_test.mbt`)**: `44.1 kHz <-> 48 kHz` sinc resampler (`> 75 dB` SNR, `> 60 dB` anti-alias), 128-sample `StreamEncoder`/`StreamDecoder` bit-exactness & live ABR, `probe_frame` pitch/bandwidth telemetry, 16/24/32f/64f WAV parsing + 24-bit `elc3`/`dlc3 -b 24` parity, `offset`/`stride`/overflow/EOF guards, `mbt check` API doctests, and 640-frame strided sentinel fuzzing. WAV export regressions also check per-channel PLC counts before and after resampling.
 
 ### Performance Summary (`0.3.3`, Node v22.20.0, i7-13650HX)
 

@@ -801,6 +801,31 @@ pub fn Lc3File::decode_to_wav_rate(
   out_rate_hz : Int32,
   bit_depth~ : Int32 = 16,
 ) -> Bytes raise Lc3Error {
+  self.decode_to_wav_rate_with_plc(out_rate_hz, bit_depth~).0
+}
+
+///|
+/// Decode to WAV and return the number of concealed channel-frames in the
+/// same pass. A stereo block with one damaged channel counts as one.
+///
+/// ```mbt check
+/// test {
+///   let file = @moon_bluetooth_lc3_codec.Lc3File::from_pcm_s16(
+///     Dt10m,
+///     Sr16k,
+///     32000,
+///     1,
+///     FixedArray::make(160, 0),
+///   )
+///   let (_, count) = file.decode_to_wav_rate_with_plc(44100, bit_depth=24)
+///   assert_eq(count, 0)
+/// }
+/// ```
+pub fn Lc3File::decode_to_wav_rate_with_plc(
+  self : Lc3File,
+  out_rate_hz : Int32,
+  bit_depth~ : Int32 = 16,
+) -> (Bytes, Int32) raise Lc3Error {
   if out_rate_hz <= 0 {
     raise InvalidSampleRate(out_rate_hz)
   }
@@ -812,12 +837,21 @@ pub fn Lc3File::decode_to_wav_rate(
   match try_exact_lc3_rate(out_rate_hz) {
     Some(out_sr) if out_sr.index() >= self.header.sample_rate.index() =>
       match bit_depth {
-        16 => self.decode_to_wav(sr_pcm=out_sr)
-        24 => self.decode_to_wav_s24(sr_pcm=out_sr)
-        _ => self.decode_to_wav_f32(sr_pcm=out_sr)
+        16 => {
+          let (pcm, hz, plc) = self.decode_pcm_s16(sr_pcm=out_sr)
+          (encode_wav_s16(pcm, hz, self.header.channels), plc)
+        }
+        24 => {
+          let (pcm, hz, plc) = self.decode_pcm_s24(sr_pcm=out_sr)
+          (encode_wav_s24(pcm, hz, self.header.channels), plc)
+        }
+        _ => {
+          let (pcm, hz, plc) = self.decode_pcm_f64(sr_pcm=out_sr)
+          (encode_wav_f32(pcm, hz, self.header.channels), plc)
+        }
       }
     _ => {
-      let (pcm_f, src_hz, _plc) = self.decode_pcm_f64()
+      let (pcm_f, src_hz, plc) = self.decode_pcm_f64()
       let resampled = resample_pcm_f64(
         pcm_f,
         self.header.channels,
@@ -825,7 +859,7 @@ pub fn Lc3File::decode_to_wav_rate(
         out_rate_hz,
       )
       let ch = self.header.channels
-      match bit_depth {
+      let wav = match bit_depth {
         16 => {
           let s16 : FixedArray[Int32] = FixedArray::makei(resampled.length(), fn(
             i,
@@ -856,6 +890,7 @@ pub fn Lc3File::decode_to_wav_rate(
         }
         _ => encode_wav_f32(resampled, out_rate_hz, ch)
       }
+      (wav, plc)
     }
   }
 }

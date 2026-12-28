@@ -30,7 +30,9 @@ jobs:
           moon update
 
       - name: Check formatting
-        run: moon fmt --check
+        run: |
+          moon fmt --check
+          moon fmt --check tools/reference.mbtx
 
       - name: Type-check all targets (zero warnings)
         run: moon check --deny-warn --target all
@@ -61,8 +63,8 @@ jobs:
           moon run cmd/main -- info examples/speech_16k_32kbps.lc3
           moon run cmd/main -- verify examples/tone_44k1_24bit.wav -b 64000 -m 10
 
-      - name: Run benchmark suite (release)
-        run: moon run cmd/bench --release
+      - name: Check reference codec interoperability, PLC reporting and benchmarks
+        run: moon run tools/reference.mbtx
 
       - name: Build CLI, Wasm-GC, and JS release artifacts
         run: |
@@ -100,10 +102,13 @@ jobs:
           irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
           "$env:USERPROFILE\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
-      - name: Update registry & check all targets
+      - name: Update registry and check all targets
         run: |
           moon version --all
           moon update
           moon check --deny-warn --target all
-          moon test --target wasm-gc --deny-warn
-          moon test --target native --deny-warn
+
+      - name: Run all targets in debug and release
+        run: |
+          moon test --target all --deny-warn
+          moon test --target all --release --deny-warn

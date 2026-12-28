@@ -1,7 +1,7 @@
 # moon_bluetooth_lc3_codec
 
 [![CI](https://github.com/liyun6666/moon_bluetooth_lc3_codec/actions/workflows/ci.yml/badge.svg)](https://github.com/liyun6666/moon_bluetooth_lc3_codec/actions/workflows/ci.yml)
-[![Mooncakes](https://img.shields.io/badge/mooncakes.io-v0.3.3-1d5bbf)](https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec)
+[![Mooncakes](https://img.shields.io/badge/mooncakes.io-v0.3.4-1d5bbf)](https://mooncakes.io/docs/liyun6666/moon_bluetooth_lc3_codec)
 [![Live Wasm-GC Workbench](https://img.shields.io/badge/Live_Demo-Wasm--GC_Workbench-157347)](https://liyun6666.github.io/moon_bluetooth_lc3_codec/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-slate)](LICENSE)
 
@@ -49,7 +49,9 @@ flowchart LR
   LTPF --> PCMOut
 ```
 
-## Features (`0.3.3`)
+## Features (`0.3.4`)
+
+- **PLC reporting**. `Lc3File::decode_to_wav_rate_with_plc` returns WAV bytes and the concealed channel-frame count in one pass. The CLI reports this count even without simulated loss.
 
 - **Complete LC3 Encoder Pipeline**:
   - Dual-end bitstream writer & 24-bit arithmetic range encoder with carry propagation and `ac_terminate` (`bits_enc.mbt`)
@@ -134,7 +136,7 @@ const { wavBytes } = codec.decodeLc3ToWav(lc3Bytes, { bitDepth: 24, sampleRateHz
 
 ```bash
 moon run cmd/main                                    # Built-in 4-stage production self-check
-moon run cmd/bench --release                         # 6-profile multi-target benchmark
+moon run cmd/bench --release                         # 6 profiles, enc/dec ms, RTF and checksum
 moon build cmd/main --target native --release        # Standalone native lc3 CLI executable
 moon build cmd/wasm_demo --target wasm-gc --release  # 322 KB Wasm-GC, 0 host imports
 moon check --deny-warn --target all
@@ -145,13 +147,17 @@ moon test --target js --deny-warn
 moon test --target all --release --deny-warn
 ```
 
-### Bidirectional Interoperability Against `google/liblc3` (121 Tests Across 4 Targets)
+### Verification against `google/liblc3`
+
+The CI workflow runs all four MoonBit targets in debug and release mode on Linux, macOS and Windows. Linux also builds the reference tools and checks 21 freshly generated profiles in both directions. To reproduce that step from a Git checkout, run `moon run tools/reference.mbtx` with Git, GCC, Node.js and the native MoonBit toolchain installed. See [BENCHMARK.md](BENCHMARK.md) for the pinned upstream revision, generated signals and acceptance thresholds.
+
+The regular `moon test` suite uses stored reference vectors. The following results describe those fixtures and the offline liblc3 comparisons performed for v0.3.3.
 
 - **Standard LC3 decoder differential suite (`differential_test.mbt`)**: 11 `7.5/10 ms` streams encoded by `elc3` and decoded by `dlc3` (8-48 kHz, high-rate LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 11 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
 - **LC3plus non-HR decoder differential suite (`differential_lc3plus_test.mbt`)**: 9 `2.5/5 ms` streams cross-checked against `elc3` / `dlc3` / `lc3_decode` PLC oracle (8-48 kHz, LSB, stereo, 16->48 kHz upsampling, 2-frame PLC & recovery). All 9 satisfy `Max Abs Diff <= 1 LSB` and `RMS <= 0.05 LSB`.
 - **Standard LC3 encoder interoperability suite (`interop_test.mbt`)**: 13 `7.5/10 ms` scenarios cross-validated against `elc3` and decoded by `dlc3` (8-48 kHz, LSB mode, stereo, 48->16 kHz downsampling, transient bursts, silence, voiced LTPF). All 13 decode with `0` errors; 11/13 are **100.0% byte-for-byte identical** to `elc3`, and the remaining 2 (`sr48k_7m5_128k_mono`, `sr48k_10m_160k_stereo`) match 97.67% and >99% of bytes respectively with SNR within 0.01 dB of `liblc3`.
 - **LC3plus non-HR encoder interoperability suite (`interop_lc3plus_test.mbt`)**: 16 `2.5/5 ms` scenarios cross-validated against `elc3` and `dlc3` (8-48 kHz, stereo, LSB, 48->16 kHz downsampling, transient, voiced LTPF, silence). All 16 decode with `0` errors (`Max Abs Diff <= 1 LSB`, `RMS <= 0.056 LSB`); 11/16 are **100.00% byte-for-byte identical**. On `f0` of 4 cases, `google/liblc3`'s `detect_pitch` (`src/ltpf.c:601`) produces `rm / sqrt(e0 * 0.0) = +inf > 0.6`; this port guards `prod <= 0.0` to avoid the phantom `pitch_present` bit, achieving equal or higher SNR.
-- **Production pipeline, container & fuzz testing (`production_test.mbt`, `container_test.mbt`, `edge_cases_test.mbt`)**: `44.1 kHz <-> 48 kHz` windowed-sinc resampler SNR (`> 75 dB`) & anti-alias rejection (`> 60 dB`), 128-sample `StreamEncoder`/`StreamDecoder` bit-exactness & live ABR switching, `probe_frame` pitch/bandwidth telemetry, 16/24-bit PCM & 32/64-bit IEEE float WAV parsing (`WAVE_FORMAT_EXTENSIBLE` included) + 24-bit WAV `elc3` / `dlc3 -b 24` parity, all 20 `(dt, sr)` configs, `offset`/`stride` bounds validation, `mbt check` public API doctests, and 640-frame strided sentinel fuzzing (**121/121** tests passing in both debug and `--release` modes on `wasm-gc`, `wasm`, `js`, and `native` under `moonc v1.0.0-rc3`, with `91.7%–99.3%` coverage across core DSP modules).
+- **Production pipeline, container & fuzz testing (`production_test.mbt`, `container_test.mbt`, `edge_cases_test.mbt`)**: `44.1 kHz <-> 48 kHz` windowed-sinc resampler SNR (`> 75 dB`) & anti-alias rejection (`> 60 dB`), 128-sample `StreamEncoder`/`StreamDecoder` bit-exactness & live ABR switching, `probe_frame` pitch/bandwidth telemetry, 16/24-bit PCM & 32/64-bit IEEE float WAV parsing (`WAVE_FORMAT_EXTENSIBLE` included) + 24-bit WAV `elc3` / `dlc3 -b 24` parity, all 20 `(dt, sr)` configs, `offset`/`stride` bounds validation, `mbt check` public API doctests, and 640-frame strided sentinel fuzzing. WAV export regressions also check per-channel PLC counts before and after resampling.
 
 ### Engineering & Verification Loop
 
@@ -186,7 +192,7 @@ See [BENCHMARK.md](BENCHMARK.md) for full methodology, `> 100x` container/resamp
 
 - **Non-goals**: No BLE HCI/ISO wireless stack, no runtime C/FFI dependencies (`liblc3` is offline reference/benchmark only), and no LC3plus HR high-resolution mode (96 kHz / 48 kHz HR).
 - **CI & Package History Notes**:
-  - Tag `v0.2.0` CI run `51075444073` failed on `moon 0.1.20261207` (`Error: [0027]` in `cmd/wasm_demo/moon.pkg`); fixed in `v0.2.1` and superseded by `v0.3.3` (`121/121` tests across `wasm-gc`/`wasm`/`js`/`native` in debug & `--release` on Linux, macOS, and Windows, `--deny-warn`, `.mbti` check, `actions/checkout@v7`).
+  - The `v0.3.3` workflow ran the full debug and release matrix on Linux. On macOS and Windows it ran `wasm-gc` and `native` debug tests. The current workflow extends both systems to the full matrix.
   - Earlier Mooncakes entries `liyun6666/moon_lc3@0.1.0` and `liyun6666/bluetooth_lc3_codec@0.1.0` are historical pre-rename snapshots of this single GitHub repository (`liyun6666/moon_bluetooth_lc3_codec`) and have been marked deprecated on Mooncakes.
 
 ## Documentation
